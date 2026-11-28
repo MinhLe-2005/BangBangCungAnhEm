@@ -468,7 +468,7 @@ export class M8UI {
       }),
       bossShip,
       makeLandmark({
-        label:'Đấu Trường (Sơ Tài & Xếp Hạng)',left:446,top:118,width:200,height:180,
+        label:'Đấu Trường (So Tài & Xếp Hạng)',left:446,top:118,width:200,height:180,
         normalSrc:'/rez/zh_CN/gui_summer/controls/main/fe8397bf3903820636e70863b5cd335a.png',
         hoverSrc:'/rez/zh_CN/gui_summer/controls/main/ca0ff60fdbadd0e2e806ff885561b6fa.png',
         labelSrc:'/rez/zh_CN/gui_summer/controls/main/8a19086438b38e248545e8c38d9e7cdc.png',

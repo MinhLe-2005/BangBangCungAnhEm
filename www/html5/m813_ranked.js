@@ -85,7 +85,7 @@ export function buildRankedPanel(ui,{button,art}){
 
   root.append(season,card,topRight,progressArea,history);
 
-  // Authentic "GIA NHẬP NHANH" Orange Pill Button (matching Sơ Tài & cf4vn X.Hạng)
+  // Authentic "GIA NHẬP NHANH" Orange Pill Button (matching So Tài & cf4vn X.Hạng)
   const quickPlayWrap=art(ui,'quickplay_bk_4',534,429);
   const join=button(ui,'button_red_m','Gia nhập nhanh Đấu Xếp Hạng',
     ()=>ui.run(()=>ui.state.multiplayer?.queue.active?ui.client.cancelRanked():ui.client.startRanked()),
