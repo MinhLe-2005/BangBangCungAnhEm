@@ -23,7 +23,9 @@ SENDER_CACHE_TTL_SEC = 180.0
 RATE_LIMIT_SEC = 0.85
 MAX_TEXT_LEN = 120
 
-_CHANNEL_RE = re.compile(r"^(?:world|room:[A-Za-z0-9_-]{1,24}|battle:[A-Za-z0-9_:-]{1,32})$")
+_CHANNEL_RE = re.compile(
+    r"^(?:world|team:camp:[12]|room:[A-Za-z0-9_-]{1,24}(?::team:[12])?|battle:[A-Za-z0-9_:-]{1,32})$"
+)
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]+")
 
 _LOCK = threading.Lock()
@@ -79,13 +81,12 @@ def resolve_sender(username: str) -> dict:
     info = {"name": username, "accountId": 0, "vipLevel": 0}
     try:
         import characters
-        from storage import character_state, for_profile
+        import storage
 
-        profile = characters.for_username(username)
-        info["accountId"] = int(profile.get("account_id") or 0)
-        info["name"] = str(profile.get("name") or username)
-        with for_profile(profile):
-            st = character_state()
+        profile_id = characters.for_username(username)
+        info["accountId"] = int(profile_id)
+        with storage.for_profile(profile_id):
+            st, _ = storage.load_world()
             if st.get("name"):
                 info["name"] = str(st["name"])
             info["vipLevel"] = int(st.get("vip_level") or st.get("vipLevel") or 0)
@@ -124,7 +125,11 @@ def post_message(username: str, channel: object, text: object) -> tuple[int, dic
         seq = _NEXT_SEQ
         targets = list(_SUBSCRIBERS)
 
-    scope = "world" if ch == "world" else ("room" if ch.startswith("room:") else "battle")
+    scope = "world" if ch == "world" else (
+        "team" if (ch.startswith("team:") or ":team:" in ch) else (
+            "room" if ch.startswith("room:") else "battle"
+        )
+    )
     msg = {
         "id": seq,
         "channel": ch,
