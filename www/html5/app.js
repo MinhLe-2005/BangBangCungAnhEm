@@ -9,7 +9,7 @@ let catalog = {}, assets = {}, lastState = null;
 let renderingKey = '', hallKey = '', rosterKey = '', sceneKey = '', settingsKey = '';
 let queuedState = null, renderTimer = null;
 const battleAssets = new M8BattleAssets();
-let battleView = null, outsideUI = null;
+let battleView = null, outsideUI = null, battleCatalogWarmed = false;
 // Keep the accepted battle DOM independent of the replaced outside shell.
 document.body.append(byId('battle-panel'));
 const nativeTankIds = new Set(NATIVE_TANK_IDS);
@@ -241,7 +241,6 @@ outsideUI = new M8UI({host: byId('m8-shell'), client, run, getBattleView: () => 
 outsideUI.ready.then(()=>{if(outsideUI.loaded){battleView.postmatch.setUI(outsideUI);battleView.setUI(outsideUI);scheduleBattleWarmup(lastState);}});
 battleView.onOpenSettings=()=>outsideUI.showSettings();
 outsideUI.update(client.snapshot());
-let battleCatalogWarmed = false;
 function scheduleBattleWarmup(state) {
   if (battleCatalogWarmed || !outsideUI?.loaded || state?.phase !== 'ready') return;
   if (!['lobby', 'hall', 'room', 'selecting'].includes(state.play?.phase)) return;

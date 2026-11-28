@@ -769,18 +769,18 @@ body .m811-create-form select {
 .m8-dark-login-logo {
   position: absolute;
   left: 50%;
-  top: 22px;
+  top: 10px;
   transform: translateX(-50%);
-  width: 240px;
+  width: 210px;
   height: auto;
   pointer-events: none;
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72));
-  z-index: 4;
+  z-index: 6;
 }
 .m8-dark-login-card {
   position: absolute;
   left: 50%;
-  top: 102px;
+  top: 100px;
   transform: translateX(-50%);
   width: 374px;
   padding: 22px 26px 20px;
@@ -793,6 +793,7 @@ body .m811-create-form select {
   color: #fff5e2;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 10px;
   z-index: 5;
   font-family: Tahoma, Arial, sans-serif;
@@ -819,12 +820,16 @@ body .m811-create-form select {
 .m8-dark-login-card .m8-field {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  text-align: left;
   gap: 5px;
   margin: 0;
+  width: 100%;
 }
 .m8-dark-login-card .m8-field > span {
   font: bold 12px Tahoma, Arial, sans-serif;
   color: #ffe6b8;
+  text-align: left;
 }
 .m8-dark-login-card input[type="text"],
 .m8-dark-login-card input[type="password"] {
@@ -850,6 +855,7 @@ body .m811-create-form select {
   position: relative;
   display: flex;
   align-items: center;
+  width: 100%;
 }
 .m8-dark-pass-wrap input {
   padding-right: 54px !important;
