@@ -15,6 +15,7 @@
 .m84-native-value{font-family:Tahoma,Arial,sans-serif;overflow:hidden;white-space:nowrap;color:#fff;pointer-events:none}
 .m84-native-value>span{position:absolute;inset:4px 8px 0 4px;text-align:right;font-weight:bold;line-height:19px}
 .m84-inventory,.m84-shop,.m84-public-profile{overflow:visible!important}
+.m84-shop:focus,.m84-inventory:focus,.m84-public-profile:focus,.m8-account-scroll:focus{outline:none!important}
 .m84-shop-cards,.m84-cosmetic-cards{position:absolute;overflow:visible}
 .m84-shop-card,.m84-cosmetic-card{position:absolute;overflow:visible}
 .m84-shop-card-name{padding-top:2px;text-shadow:0 1px #954715}

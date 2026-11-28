@@ -1,14 +1,26 @@
-.m813-rank-panel{position:absolute;left:26px;top:107px;width:772px;height:292px;box-sizing:border-box;border:2px solid #92e5ff;border-radius:10px;background:linear-gradient(#087da9,#009dd0);color:white;padding:12px 18px;font:15px Arial,sans-serif;overflow:hidden}
-.m813-rank-panel h2{margin:0;font-size:23px;text-shadow:0 2px #005170}
-.m813-season{position:absolute;right:15px;top:4px;color:#ffff80;font-weight:bold;font-size:14px}
-.m813-rank-card{display:flex;align-items:center;gap:22px;background:#07598666;border:1px solid #57ccec;border-radius:8px;padding:12px;margin:12px 0 8px;height:105px;box-sizing:border-box}
-.m813-rank-card h3{margin:0 0 5px;color:#ffff77;font-size:22px}.m813-rank-card p{margin:4px 0}.m813-rank-card progress{width:400px;height:9px;accent-color:#8df13e}
-.m813-rank-badge{position:relative;width:105px;height:82px;flex:none}.m813-rank-emblem{position:absolute!important;left:10px;top:1px;transform:scale(.4);transform-origin:top left}
-.m813-rank-description{margin:7px 0;font-weight:bold}.m813-rank-rule{margin:5px 0;font-size:13px}
-.m813-rank-actions{display:flex;gap:10px;position:absolute;bottom:10px;left:18px}.m813-rank-actions button{font-size:14px;min-height:28px}
-.m813-rank-history{position:absolute;top:48px;left:18px;right:18px;bottom:47px;overflow-y:auto;background:#07567d;border-radius:6px}
-.m813-history-row{padding:8px 10px;border-bottom:1px solid #55bad7;display:grid;gap:4px}.m813-history-row span{font-size:12px;color:#ceefff}
-.m813-rank-join-hint{position:absolute;left:527px;top:505px;width:275px;text-align:center;color:#fff;font-weight:bold}
+.m813-rank-panel{position:absolute;left:21px;top:107px;width:782px;height:292px;box-sizing:border-box;border:2px solid #89e5ff;border-radius:12px;background:linear-gradient(180deg,#086da0 0%,#054a74 100%);box-shadow:inset 0 1px rgba(255,255,255,.32),0 6px 18px rgba(0,22,44,.48);color:#fff;padding:12px 20px;font:14px Tahoma,Arial,sans-serif;overflow:hidden;isolation:isolate}
+.m813-rank-bg-art{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:fill;opacity:.24;z-index:-1;pointer-events:none}
+.m813-rank-panel h2{margin:0;font:bold 19px Tahoma,Arial,sans-serif;color:#fff6a8;text-shadow:0 2px 3px #023352;letter-spacing:.5px}
+.m813-season{position:absolute;right:18px;top:13px;margin:0;padding:2px 10px;border-radius:11px;background:rgba(3,35,58,.72);border:1px solid rgba(124,222,255,.45);color:#ffe970;font:bold 12px Tahoma,sans-serif}
+.m813-rank-card{display:flex;align-items:center;gap:20px;background:linear-gradient(90deg,rgba(4,44,74,.82),rgba(8,76,118,.68));border:1.5px solid #6bd8fb;border-radius:10px;padding:10px 16px;margin:10px 0 8px;height:108px;box-sizing:border-box;box-shadow:inset 0 0 14px rgba(84,214,255,.15)}
+.m813-rank-summary{flex:1;min-width:0}
+.m813-rank-card h3{margin:0 0 4px;color:#ffec6b;font:bold 21px Tahoma,Arial,sans-serif;text-shadow:0 2px 3px #022944}
+.m813-rank-card p{margin:3px 0;font-size:13px;color:#e6f7ff}
+.m813-rank-card progress{width:min(410px,100%);height:10px;border-radius:5px;accent-color:#8df13e}
+.m813-rank-badge{position:relative;width:128px;height:86px;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:8px}
+.m813-rank-pair-bg{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover;opacity:.55;pointer-events:none}
+.m813-rank-badge-host{position:relative;width:105px;height:82px}
+.m813-rank-emblem{position:absolute!important;left:10px;top:1px;transform:scale(.4);transform-origin:top left;filter:drop-shadow(0 3px 6px rgba(0,0,0,.55))}
+.m813-rank-description{margin:6px 0 4px;font:bold 13px Tahoma,sans-serif;color:#aef0ff;text-shadow:0 1px 2px #022b47}
+.m813-rank-rule{margin:3px 0;font-size:12px;color:#dff6ff}
+.m813-rank-actions{display:flex;gap:10px;position:absolute;bottom:11px;left:20px}
+.m813-rank-actions button{font-size:12px;min-height:29px;padding:4px 14px}
+.m813-rank-history{position:absolute;top:46px;left:20px;right:20px;bottom:48px;overflow-y:auto;background:rgba(4,48,76,.88);border:1px solid #63cdf0;border-radius:8px;scrollbar-width:thin}
+.m813-history-empty{padding:28px;text-align:center;color:#cbeeff}
+.m813-history-row{padding:8px 12px;border-bottom:1px solid rgba(98,198,232,.35);display:grid;gap:3px}
+.m813-history-row strong{color:#fff6b8;font-size:13px}
+.m813-history-row span{font-size:11px;color:#ceefff}
+.m813-rank-join-hint{position:absolute;left:527px;top:505px;width:275px;text-align:center;color:#fff;font-weight:bold;text-shadow:0 1px 2px #022a46}
 .m8-account .m813-character-rank .m81-rank-row{grid-template-columns:36px 1fr 105px 52px;font-size:12px}
 .m813-character-rank .m81-rank-row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m813-season-picker{background:white!important;color:#111!important;border:1px solid #3985ab;border-radius:4px;font-size:14px}

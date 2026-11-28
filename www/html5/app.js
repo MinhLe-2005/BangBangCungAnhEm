@@ -237,7 +237,7 @@ battleView = new BattleView(client, battleAssets, run);
 client.prepareDynamicAssets = packet => battleAssets.preparePacket(packet);
 battleView.update(client.snapshot());
 outsideUI = new M8UI({host: byId('m8-shell'), client, run, getBattleView: () => battleView});
-outsideUI.ready.then(()=>{if(outsideUI.loaded)battleView.postmatch.setUI(outsideUI);});
+outsideUI.ready.then(()=>{if(outsideUI.loaded){battleView.postmatch.setUI(outsideUI);battleView.setUI(outsideUI);}});
 battleView.onOpenSettings=()=>outsideUI.showSettings();
 outsideUI.update(client.snapshot());
 byId('login-form').addEventListener('submit', event => {

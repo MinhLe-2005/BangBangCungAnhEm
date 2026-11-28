@@ -40,19 +40,62 @@ log = get_logger('http')
 STORE = Store()
 
 
+_CACHEABLE_EXTS = (
+    ".png", ".webp", ".jpg", ".jpeg", ".gif", ".mp3", ".ogg", ".wav",
+    ".swf", ".wasm", ".swz", ".dat", ".cub", ".mo", ".json", ".js", ".css",
+)
+
+
 class Handler(SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     def __init__(self, *args, **kwargs):
+        self._has_cache_control = False
+        self._response_code = 0
         super().__init__(*args, directory=str(WWW), **kwargs)
+
+    def send_response(self, code: int, message: str | None = None) -> None:
+        self._has_cache_control = False
+        self._response_code = code
+        super().send_response(code, message)
+
+    def send_header(self, keyword: str, value: str) -> None:
+        if keyword.lower() == "cache-control":
+            self._has_cache_control = True
+        super().send_header(keyword, value)
+
+    def _is_https_request(self) -> bool:
+        import ssl
+        if isinstance(self.connection, ssl.SSLSocket):
+            return True
+        peer = self.client_address[0] if getattr(self, "client_address", None) else ""
+        return (peer in ("127.0.0.1", "::1")
+                and self.headers.get("X-Forwarded-Proto", "").strip().lower() == "https")
+
+    def _client_ip(self) -> str:
+        peer = self.client_address[0] if getattr(self, "client_address", None) else ""
+        if peer in ("127.0.0.1", "::1"):
+            forwarded = (self.headers.get("CF-Connecting-IP") or "").strip()
+            if forwarded:
+                return forwarded
+        return peer
 
     def end_headers(self) -> None:
         path = urlparse(getattr(self, 'path', '')).path
         import admin_buff
         if admin_buff.page_path(path):
-            self.send_header('Cache-Control', 'no-store')
-            self.send_header('X-Content-Type-Options', 'nosniff')
-            self.send_header('Referrer-Policy', 'no-referrer')
-            self.send_header('X-Frame-Options', 'DENY')
-            self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'")
+            if not getattr(self, "_has_cache_control", False):
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.send_header('Referrer-Policy', 'no-referrer')
+                self.send_header('X-Frame-Options', 'DENY')
+                self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'")
+        elif getattr(self, "_response_code", 0) == 200 and not getattr(self, "_has_cache_control", False):
+            lower_path = path.lower()
+            if lower_path.endswith("/") or lower_path.endswith(".html"):
+                self.send_header("Cache-Control", "no-cache")
+            elif lower_path.endswith(_CACHEABLE_EXTS):
+                self.send_header("Cache-Control", "public, max-age=86400")
         super().end_headers()
 
     def do_HEAD(self) -> None:
@@ -88,22 +131,29 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=UTF-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
+        secure_flag = "; Secure" if self._is_https_request() else ""
         if clear_cookie:
             self.send_header(
                 "Set-Cookie",
-                "bb_web_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax",
+                f"bb_web_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax{secure_flag}",
             )
         elif set_cookie:
             self.send_header(
                 "Set-Cookie",
-                f"bb_web_session={set_cookie}; Path=/; Max-Age=86400; HttpOnly; SameSite=Lax",
+                f"bb_web_session={set_cookie}; Path=/; Max-Age=86400; HttpOnly; SameSite=Lax{secure_flag}",
             )
         self.end_headers()
         self.wfile.write(body)
 
     def _read_json(self) -> dict:
-        n = int(self.headers.get("Content-Length") or 0)
-        raw = self.rfile.read(n) if n else b"{}"
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        if n > 1024 * 1024:
+            self.close_connection = True
+            return {}
+        raw = self.rfile.read(n) if n > 0 else b"{}"
         try:
             return json.loads(raw.decode("utf-8") or "{}")
         except Exception:
@@ -130,12 +180,29 @@ class Handler(SimpleHTTPRequestHandler):
             from html5_bridge import handle_websocket
             session = STORE.session_from_cookie(self._cookie())
             return handle_websocket(self, session=session, store=STORE)
+        if path == "/api/chat/poll":
+            session = STORE.session_from_cookie(self._cookie())
+            if not session:
+                return self._json(401, {"ok": False, "message": "Chưa đăng nhập."})
+            from urllib.parse import parse_qs
+            import live_chat
+            qs = parse_qs(urlparse(self.path).query)
+            try:
+                since = int((qs.get("since") or ["0"])[0])
+            except ValueError:
+                since = 0
+            room_ch = (qs.get("room") or [""])[0]
+            battle_ch = (qs.get("battle") or [""])[0]
+            return self._json(200, live_chat.poll_messages(since=since, room_channel=room_ch, battle_channel=battle_ch))
         if path == "/health":
             from cpp_backend import status as acceleration_status
             with connection() as db:
                 db.execute('SELECT 1 FROM worlds LIMIT 1').fetchone()
             return self._json(200, {"ok": True, "service": "bangbang-private",
                                     "storage": "sqlite", "schema": SCHEMA_VERSION, "instance": os.environ.get("BB_LAUNCH_ID", ""),
+                                    "battle_signals": 1,
+                                    "live_chat": 1,
+                                    "ws_chat": 1,
                                     "combat_acceleration": acceleration_status()})
         from guild_protocol import HTTP_ROUTES
         from character_info import HTTP_ROUTES as CHARACTER_ROUTES
@@ -203,6 +270,18 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith('/api/admin/'):
             import admin_buff
             return admin_buff.handle(self)
+        if path == "/api/chat/send":
+            payload = self._read_json()
+            session = STORE.session_from_cookie(self._cookie())
+            if not session:
+                return self._json(401, {"ok": False, "message": "Đăng nhập để chat."})
+            import live_chat
+            status, body = live_chat.post_message(
+                session["username"],
+                payload.get("channel"),
+                payload.get("text"),
+            )
+            return self._json(status, body)
         if path in ('/api/bots/get','/api/bots/save'):
             session = STORE.session_from_cookie(self._cookie())
             if not session:
@@ -218,25 +297,36 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(400,dict(success=False,message=str(exc)))
         if path == "/api/login":
             payload = self._read_json()
-            result = STORE.login(str(payload.get("username") or ""), str(payload.get("password") or ""))
+            result = STORE.login(
+                str(payload.get("username") or ""),
+                str(payload.get("password") or ""),
+                client_ip=self._client_ip(),
+            )
             if result.get("success"):
                 cookie = result.pop("cookie")
                 return self._json(200, result, set_cookie=cookie)
             return self._json(200, result, clear_cookie=True)
         if path == "/api/session":
+            self._read_json()
             result = STORE.refresh_from_cookie(self._cookie())
             if result is None:
                 return self._json(200, {"success": False}, clear_cookie=True)
             return self._json(200, result)
         if path == "/api/logout":
+            self._read_json()
             STORE.logout_cookie(self._cookie())
             return self._json(200, {"success": True}, clear_cookie=True)
         if path == "/capi":
+            self._read_json()
             return self._json(200, {"ok": True})
+        self.close_connection = True
         self.send_error(404)
 
 
 class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 256
+
     def handle_error(self, request, client_address):
         log.exception('[http] Request failed from %s', client_address)
 

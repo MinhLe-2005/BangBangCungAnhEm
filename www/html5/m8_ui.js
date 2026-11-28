@@ -18,6 +18,26 @@ import {M81314Pve} from './m81314_pve.js';
 import {M81330WorldBoss} from './m81330_worldboss_ui.js';
 import {isWorldBossScene} from './m81330_protocol.js';
 import {BOT_AI_OPTIONS,createRoomInvitationBanner} from './m81337_rooms_ui.js';
+import {createZingMatchmakingOverlay} from './m8_zing_matchmaking.js';
+import {liveChat} from './m8_live_chat.js';
+
+const ZING_UI_REZ = Object.freeze({
+  mailIcon: '/rez/zh_CN/gui_summer/controls/gameroom/bb4f45e0a7f5c0b639db615f81195cf4.png',
+  mailTip: '/rez/zh_CN/gui_summer/controls/email/c67ba10f2b114e3e6ef79bd8f125c647.png',
+  loginBg: '/rez/zh_CN/gui_summer/controls/login/7df23d326a52c3dc573f636f74dcc6a9.jpg',
+  loginLogo: '/rez/zh_CN/gui_summer/controls/login/90fc008dc8684aadd6f2736ca5d650e8.png',
+  loginBtnBk: '/rez/zh_CN/gui_summer/controls/login/b2e0ebcb3bf23da1697aa9902bf083aa.png',
+  loginWord: '/rez/zh_CN/gui_summer/controls/login/81e607d8e89edbed3d635cd2e6d4d48f.png',
+  regWord: '/rez/zh_CN/gui_summer/controls/login/d45679bdc5be58bb73f73979a2a6f5f3.png',
+  sixcube: '/rez/zh_CN/gui_summer/controls/login/80d1cf65187600ca764fc0c4f003741d.png',
+  wordCreateRoom: '/rez/zh_CN/gui_summer/controls/gameroom/5d111f1ba96c65214b3763afc466075f.png',
+});
+function zingImg(src, className = '') {
+  const img = element('img', null, className);
+  img.alt = ''; img.draggable = false; img.src = src;
+  img.addEventListener('error', () => { img.hidden = true; }, {once: true});
+  return img;
+}
 
 const mapName=pkMapName;
 const busyPhases=new Set(['web','auth','gate','sync','reconnecting']);
@@ -44,7 +64,25 @@ export class M8UI {
     this.error=element('div',null,'m8-error');this.error.setAttribute('role','alert');this.error.hidden=true;
     this.back=actionButton('Về sảnh',()=>this.navigate('lobby'),{className:'m8-back',testId:'m8-back'});
     this.stage.append(nativeMenuFilters(),this.worldBackground,this.underlay,this.content,this.header,this.footer,this.modalShade,this.back,this.status,this.error);
-    this.roomInvitations=createRoomInvitationBanner(this);this.stage.append(this.roomInvitations.root);
+    this.roomInvitations=createRoomInvitationBanner(this);
+    this.matchmaking=createZingMatchmakingOverlay(this);
+    this.stage.append(this.roomInvitations.root,this.matchmaking.root);
+    liveChat.bindContext(()=>{
+      const s=this.state;
+      const roster=s?.flow?.roster||[];
+      const selfBrief=roster.find(r=>r.accountId===s?.accountId);
+      const roomId=s?.multiplayer?.room?.room_id||s?.play?.room?.roomId||s?.flow?.roomId||'';
+      const sceneId=s?.play?.scene?.sceneId||s?.flow?.scene?.sceneId||'';
+      return {
+        ready:s?.phase==='ready',
+        accountId:s?.accountId||0,
+        name:s?.meta?.character?.name||s?.character?.name||'Người chơi',
+        vipLevel:s?.meta?.character?.vipLevel||0,
+        roomId:s?.play?.phase==='room'?roomId:'',
+        sceneId:['loading','scene'].includes(s?.play?.phase)?sceneId:'',
+        camp:selfBrief?.camp||1,
+      };
+    });
     this.viewport.append(this.stage);host.replaceChildren(this.viewport);
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.resize();
     this.content.append(element('h1','BANG BANG','m8-boot-title'),note('Đang tải giao diện…','m8-boot-note'));
@@ -105,8 +143,15 @@ export class M8UI {
     },719,7,{width:32,height:32,testId:'m8-logout'});
     this.exit.append(place(assetImage(this.assets.get('public.return'),''),-1,-1,34,34));
     this.header.append(this.characterChrome.host,this.wallet);
-    this.mailboxButton=actionButton('Hòm thư',()=>this.navigate('mailbox'),{className:'m81329-mail-nav',testId:'m29-nav-mailbox',title:'Mở hòm thư và nhận quà'});
-    this.header.append(place(this.mailboxButton,273,8,118,29));
+    this.mailboxButton=actionButton('',()=>this.navigate('mailbox'),{className:'m81329-mail-nav m8-zing-mail-btn',testId:'m29-nav-mailbox',title:'Mở hòm thư và nhận quà'});
+    this.mailboxButton.setAttribute('aria-label','Hòm thư');
+    const mailBgAsset=this.assets.get('chrome.settingBackground');
+    if(mailBgAsset)this.mailboxButton.append(assetImage(mailBgAsset,'','m8-zing-mail-bg'));
+    this.mailboxButton.append(zingImg(ZING_UI_REZ.mailIcon,'m8-zing-mail-ico'));
+    this.mailboxBadge=element('span','','m8-zing-mail-badge');this.mailboxBadge.hidden=true;
+    this.mailboxTip=zingImg(ZING_UI_REZ.mailTip,'m8-zing-mail-tip');this.mailboxTip.hidden=true;
+    this.mailboxButton.append(this.mailboxBadge,this.mailboxTip);
+    this.header.append(place(this.mailboxButton,264,5,44,44));
     this.footer.append(this.art('navigation.backgroundLarge',341,0),this.art('navigation.backgroundXL',-15,1),this.art('navigation.background',512,0));
     for(const x of [610,643,680])this.footer.append(this.art('chrome.settingBackground',x,3, {width:38,height:39}));
     this.footer.append(this.art('public.returnBackground',713,1));
@@ -240,6 +285,7 @@ export class M8UI {
         ||this.settingsScope.phase!==state.play.phase))this.closeSettings?.(false);
     this.settingsController?.update(state);
     this.roomInvitations.update();
+    this.matchmaking?.update();
     if(!this.loaded)return;
     const phase=state.play.phase;
     const inBattle=phase==='scene'&&state.phase==='ready';
@@ -253,7 +299,15 @@ export class M8UI {
     const clock=this.client.lastClock,nativeSeconds=clock?clock.packet.serverTimeSeconds+Math.max(0,performance.now()-clock.receivedAt)/1000:null;
     this.characterChrome.update(state.meta.character,nativeSeconds);
     for(const view of this.currencyViews)view.update(state.meta.character.currency?.[view.key]||0);
-    if(this.mailboxButton){const unread=Number(state.mailbox?.unread)||0;setText(this.mailboxButton,unread?`Hòm thư (${unread>99?'99+':unread})`:'Hòm thư');this.mailboxButton.disabled=state.phase!=='ready'||!!state.play.busy;}
+    if(this.mailboxButton){
+      const unread=Number(state.mailbox?.unread)||0;
+      const labelText=unread?`Hòm thư (${unread>99?'99+':unread})`:'Hòm thư';
+      this.mailboxButton.setAttribute('aria-label',labelText);
+      this.mailboxButton.title=unread?`${labelText} · Bấm để nhận quà tiếp tế`:'Mở hòm thư và nhận quà';
+      if(this.mailboxBadge){setText(this.mailboxBadge,unread>99?'99+':String(unread));this.mailboxBadge.hidden=!unread;}
+      if(this.mailboxTip)this.mailboxTip.hidden=!unread;
+      this.mailboxButton.disabled=state.phase!=='ready'||!!state.play.busy;
+    }
     setText(this.status,state.phase==='ready'?(state.play.busy?'Đang chờ server…':''):(state.message||''));
     this.status.hidden=!this.status.textContent;
     setText(this.error,state.play.error||'');this.error.hidden=!this.error.textContent;
@@ -283,17 +337,56 @@ export class M8UI {
     if(this.exit)this.exit.disabled=busyPhases.has(this.state?.phase)||locked;
   }
   buildLogin() {
-    this.content.append(this.art('lobby.background',0,0,{width:1000,height:600}),this.art('lobby.platform',0,0));
-    const box=place(element('form',null,'m8-login m8-panel'),320,110,360,340);
-    box.append(element('h1','BANG BANG'),element('p','Đăng nhập để vào sảnh','m8-subtitle'));
-    this.loginUser=textInput('',{placeholder:'Tài khoản',maxLength:32});this.loginUser.autocomplete='username';
+    const bg=place(zingImg(ZING_UI_REZ.loginBg,'m8-art'),0,0,1000,600);
+    bg.addEventListener('error',()=>{this.content.prepend(this.art('lobby.background',0,0,{width:1000,height:600}));},{once:true});
+    const logo=zingImg(ZING_UI_REZ.loginLogo,'m8-zing-login-logo');
+    const sixcube=zingImg(ZING_UI_REZ.sixcube,'m8-zing-login-sixcube');
+    this.content.append(bg,logo,sixcube);
+
+    const panel=createNativePanel({
+      assets:{...this.assets.ui.assets,...this.assets.panels.assets},
+      width:416,height:336,kind:'box1',state:'CONFIRM',
+    });
+    panel.root.classList.add('m8-zing-login-host');
+    place(panel.root,292,198,416,336);
+
+    const box=element('form',null,'m8-login m8-zing-login-form');
+    const tabs=element('div',null,'m8-zing-login-tabs');
+    const tabLogin=actionButton('Đăng nhập',null,{className:'m8-zing-login-tab is-active'});
+    const tabReg=actionButton('Đăng ký nhanh',null,{className:'m8-zing-login-tab'});
+    tabs.append(tabLogin,tabReg);
+
+    this.loginUser=textInput('',{placeholder:'Nhập tên tài khoản (3–32 ký tự)',maxLength:32});this.loginUser.autocomplete='username';
     this.loginUser.required=true;this.loginUser.dataset.testid='m8-username';
-    this.loginPassword=textInput('',{placeholder:'Mật khẩu',type:'password'});this.loginPassword.autocomplete='current-password';
+    this.loginPassword=textInput('',{placeholder:'Mật khẩu (tối thiểu 6 ký tự)',type:'password'});this.loginPassword.autocomplete='current-password';
     this.loginPassword.required=true;this.loginPassword.dataset.testid='m8-password';
-    this.loginButton=actionButton('Vào game',null,{className:'primary',testId:'m8-login'});this.loginButton.type='submit';
-    box.append(field('Tài khoản',this.loginUser),field('Mật khẩu',this.loginPassword),this.loginButton);
+
+    const hint=element('p','Chào mừng trở lại Đấu trường Bang Bang ZingMe!','m8-zing-login-hint');
+    this.loginButton=actionButton('',null,{className:'m8-image-button m8-zing-login-submit',testId:'m8-login',title:'Vào game'});
+    this.loginButton.type='submit';
+    this.loginButton.setAttribute('aria-label','Vào game');
+    const btnBk=zingImg(ZING_UI_REZ.loginBtnBk,'m8-zing-btn-bk');
+    const btnWord=zingImg(ZING_UI_REZ.loginWord,'m8-zing-btn-word');
+    this.loginButton.append(btnBk,btnWord);
+
+    const setMode=isReg=>{
+      tabLogin.classList.toggle('is-active',!isReg);
+      tabReg.classList.toggle('is-active',isReg);
+      btnWord.src=isReg?ZING_UI_REZ.regWord:ZING_UI_REZ.loginWord;
+      this.loginButton.setAttribute('aria-label',isReg?'Đăng ký & Vào game':'Vào game');
+      setText(hint,isReg
+        ?'Tài khoản chưa tồn tại sẽ được hệ thống tự động khởi tạo nhân vật mới ngay lập tức!'
+        :'Chào mừng trở lại Đấu trường Bang Bang ZingMe!');
+      this.loginUser.focus();
+    };
+    tabLogin.addEventListener('click',()=>setMode(false));
+    tabReg.addEventListener('click',()=>setMode(true));
+
+    box.append(tabs,field('Tài khoản ZingID',this.loginUser),field('Mật khẩu bảo vệ',this.loginPassword),hint,this.loginButton);
     box.onsubmit=event=>{event.preventDefault();const username=this.loginUser.value.trim(),password=this.loginPassword.value;
-      this.loginPassword.value='';this.run(()=>this.client.login(username,password));};this.content.append(box);
+      this.loginPassword.value='';this.run(()=>this.client.login(username,password));};
+    panel.content.append(box);
+    this.content.append(panel.root);
   }
   buildLobby() {
     this.lobbyKey='';
@@ -379,7 +472,7 @@ export class M8UI {
     levels.append(field('Cấp tank của bot',this.botLevel),field('Quân hàm của bot',this.botMilitary));
     equipment.append(field('Guild: 1 chủ động, 4 bị động',this.botGuild),field('Ngọc đề cử của bot',this.botCrystals));
     form.append(field('Chế độ và bản đồ',this.pkMapSelect),counts,policies,levels,equipment,modeNote);
-    this.createConfirm=actionButton('Tạo phòng',()=>this.run(async()=>{
+    this.createConfirm=this.imageButton('flow.button_window_green','Tạo phòng',()=>this.run(async()=>{
       const generation=this.client.generation,accountId=this.state.accountId,token=this.screenToken;
       const saved=await this.client.saveBotSetup({mode:this.pkMapSelect.value,allies:Array(Number(this.allies.value)).fill(Number(this.botLevel.value)),
         enemies:Array(Number(this.enemies.value)).fill(Number(this.botLevel.value)),quanvu_execute_hint:!!this.state.play.setup?.quanvu_execute_hint,
@@ -387,9 +480,9 @@ export class M8UI {
         bot_ai_allies:training?'legacy':this.botAI.value,bot_ai_enemies:training?'legacy':this.botAIEnemies.value});
       if(saved===null||generation!==this.client.generation||accountId!==this.state.accountId||token!==this.screenToken||this.createShade!==shade||this.state.phase!=='ready'||this.state.play.phase!=='lobby')return;
       await this.client.createRoom();
-    }),{className:'primary',testId:'m8-create-room'});
-    this.createConfirm.style.whiteSpace='nowrap';this.createConfirm.style.fontSize='15px';
-    panel.content.append(form,place(this.createConfirm,177,481,118,40));
+    }),163,480,{width:146,height:42,className:'m8-zing-create-confirm',testId:'m8-create-room'});
+    this.createConfirm.append(zingImg(ZING_UI_REZ.wordCreateRoom,'m8-zing-create-word'));
+    panel.content.append(form,this.createConfirm);
     shade.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();close();}});this.content.append(shade);this.pkMapSelect.focus();
   }
   updateHall() {return updateNativeHall(this);}
@@ -504,6 +597,7 @@ export class M8UI {
   }
   updateCountdown() {
     this.roomInvitations?.update();
+    this.matchmaking?.update();
     if(this.screen==='hall'&&this.hallKind==='ranked')this.rankedView?.tick();
     if(this.screen==='selecting'&&this.state&&this.selectionClock)
       {const remaining=selectionSecondsLeft(this.state.flow,Date.now())??'—';setText(this.selectionClock,remaining);if(this.selectionEnemyClock)setText(this.selectionEnemyClock,remaining);}

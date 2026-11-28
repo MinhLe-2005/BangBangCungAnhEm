@@ -4,6 +4,7 @@ import {createNativePanel} from './m81_native_panel.js';
 import {isBattleMap as isPKMap,isBattleMode as isPKMode,battleMapName as pkMapName} from './m810_modes.js';
 import {ROOM_SIDEBAR_PLAYER_LAYOUT as SIDEBAR,roomOrnamentRect,roomNamePresentation,styleRoomPlayerName} from './m81330_room_layout.js';
 import {sharedWaitingRoom,roomPerson,roomCanStart,botAIName,roomAction,createRoomsOnlineList,createRoomPolicies} from './m81337_rooms_ui.js';
+import {liveChat} from './m8_live_chat.js';
 
 // RoomFrame.FREE / FreePvePlayerFrame and SummerHallFrame. All mutations
 // continue through the existing native client actions and acknowledgements.
@@ -44,22 +45,85 @@ function scrollbar(ui,height,{green=false,onUp=null,onDown=null}={}){
 function createChat(ui,isRoom){
   const root=at(element('section',null,'m84-native-chat'),isRoom?9:10,407,464,202);
   root.setAttribute('aria-label','Khung chat');root.append(art(ui,'chatBk',0,-6));
-  ['Tổng','Room','Team','Guild','Chat riêng'].forEach((text,i)=>{
-    const tab=button(ui,i===0?'chat_channel_select':'chat_channel_item',text,null,31+i*71,1);
-    tab.append(label(text,0,1,69,24,'m84-chat-tab-label'));tab.setAttribute('aria-disabled','true');
-    tab.title='Kênh chat chưa được máy chủ hiện tại hỗ trợ';root.append(tab);
+  let activeTab=isRoom?'room':'all';
+  const tabButtons=[];
+  const channelLabel=label(isRoom?'Phòng':'Thế giới',26,10,76,19,'m84-chat-channel');
+  const log=at(element('div',null,'m84-chat-log'),30,28,398,120);log.setAttribute('role','log');
+
+  const renderLog=()=>{
+    const rows=liveChat.messagesFor(activeTab);
+    if(!rows.length){
+      log.replaceChildren(element('div',isRoom?'Phòng chờ đã mở chat! Gõ tin nhắn bên dưới để trò chuyện.':'Kênh Thế giới đã sẵn sàng! Chúc các Chỉ huy chiến thắng!','m84-chat-empty'));
+      return;
+    }
+    const stickBottom=log.scrollHeight-log.scrollTop-log.clientHeight<36;
+    const frag=document.createDocumentFragment();
+    for(const msg of rows){
+      const line=element('div',null,'m84-chat-row');
+      const isRm=String(msg.channel||'').startsWith('room:');
+      const tag=element('span',msg.system?'[Hệ thống]':isRm?'[Phòng]':'[Thế giới]',`m84-chat-tag${msg.system?' is-sys':isRm?' is-room':''}`);
+      line.append(tag);
+      if(!msg.system){
+        const sender=element('span',`${msg.sender}:`, `m84-chat-sender${msg.vipLevel>0?' is-vip':''}`);
+        line.append(sender);
+      }
+      line.append(document.createTextNode(msg.text));
+      frag.append(line);
+    }
+    log.replaceChildren(frag);
+    if(stickBottom)log.scrollTop=log.scrollHeight;
+  };
+
+  const selectTab=nextTab=>{
+    activeTab=nextTab;
+    tabButtons.forEach(({tab,code})=>{
+      const selected=code===activeTab;
+      const skin=get(ui,selected?'chat_channel_select':'chat_channel_item');
+      if(skin&&tab.firstChild)tab.firstChild.src=skin.url;
+      tab.setAttribute('aria-pressed',String(selected));
+    });
+    setText(channelLabel,activeTab==='room'?'Phòng':'Thế giới');
+    renderLog();
+  };
+
+  [['Tổng','all',true],['Room','room',isRoom],['Team','team',false],['Guild','guild',false],['Chat riêng','pm',false]].forEach(([text,code,enabled],i)=>{
+    const selected=code===activeTab;
+    const tab=button(ui,selected?'chat_channel_select':'chat_channel_item',text,enabled?()=>selectTab(code):null,31+i*71,1);
+    tab.append(label(text,0,1,69,24,'m84-chat-tab-label'));
+    if(!enabled){tab.setAttribute('aria-disabled','true');tab.title=code==='room'?'Vào phòng chờ để chat kênh Phòng':'Kênh mở rộng đang cập nhật';}
+    else tabButtons.push({tab,code});
+    root.append(tab);
   });
-  for(const [key,y,text] of [['chat_clear',53,'Xóa chat'],['chat_up',77,'Cuộn lên'],['chat_down',101,'Cuộn xuống'],['chat_downend',125,'Cuối chat']]){
-    const b=button(ui,key,text,null,10,y);b.setAttribute('aria-disabled','true');root.append(b);
+
+  const actions=[
+    ['chat_clear',53,'Xóa chat',()=>liveChat.clearScope(activeTab)],
+    ['chat_up',77,'Cuộn lên',()=>log.scrollBy?.(0,-48)],
+    ['chat_down',101,'Cuộn xuống',()=>log.scrollBy?.(0,48)],
+    ['chat_downend',125,'Cuối chat',()=>{log.scrollTop=log.scrollHeight;}],
+  ];
+  for(const [key,y,text,fn] of actions){
+    const b=button(ui,key,text,fn,10,y);root.append(b);
   }
-  const log=at(element('div',null,'m84-chat-log'),30,28,398,120);log.setAttribute('role','log');root.append(log,at(scrollbar(ui,120),428,28));
-  // No chat transport is available. Retain the native empty panel and channel
-  // silhouette without invented messages or an enabled send action.
-  const input=at(element('div',null,'m84-chat-input'),0,159,239,40);
-  input.append(art(ui,'chatbghead',6,-3),art(ui,'chatbgmid',116,-3,98,43),art(ui,'chatbgtail',214,-3),
-    label(isRoom?'Room':'Thế giới',31,10,70,19,'m84-chat-channel'));
-  const unavailable=at(element('span','Chat chưa mở','m84-chat-unavailable'),122,10,96,19);
-  unavailable.title='Chưa có máy chủ chuyển phát chat';input.append(unavailable);root.append(input);return root;
+  root.append(log,at(scrollbar(ui,120,{onUp:()=>log.scrollBy?.(0,-48),onDown:()=>log.scrollBy?.(0,48)}),428,28));
+
+  const inputWrap=at(element('div',null,'m84-chat-input'),0,159,446,40);
+  inputWrap.append(art(ui,'chatbghead',6,-3),art(ui,'chatbgmid',116,-3,296,43),art(ui,'chatbgtail',412,-3),channelLabel);
+  const input=at(textInput('',{maxLength:120,placeholder:'Nhấn Enter để chat…'}),112,8,282,22);
+  input.classList.add('m84-chat-live-input');
+  input.setAttribute('aria-label','Nhập tin nhắn chat');
+  const submitChat=()=>{
+    const val=input.value.trim();if(!val)return;
+    input.value='';
+    liveChat.send(activeTab==='room'?'room':'world',val);
+  };
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();submitChat();}});
+  const sendBtn=button(ui,'chat_enter','Gửi tin nhắn',submitChat,397,10,{width:29,height:19,className:'m84-chat-send-btn'});
+  inputWrap.append(input,sendBtn);
+  root.append(inputWrap);
+
+  const unsub=liveChat.subscribe(()=>{if(!root.isConnected){unsub();return;}renderLog();});
+  renderLog();
+  return root;
 }
 export {createChat as createNativeFlowChat};
 /** HallPlayerRender reads PLAYER_BRIEF for the room rank. Account cosmetics
@@ -150,7 +214,17 @@ export function buildNativeHall(ui){
   ui.hallRefresh.append(element('span','Làm mới','m81337-card-caption'));
   ui.hallPageLabel=at(element('span',null,'m84-hall-page sr-only'),535,402,65,20);ui.hallPageLabel.setAttribute('aria-live','polite');
   ui.content.append(ui.hallPrev,ui.hallNext,ui.hallRefresh,ui.hallPageLabel,art(ui,'quickplay_bk_4',534,429));
-  ui.quickJoin=button(ui,'button_red_m','Gia nhập nhanh đội PK',()=>ui.run(()=>ui.client.quickJoinRoom()),546,442,{testId:'m82-quick-join'});
+  ui.quickJoin=button(ui,'button_red_m','Gia nhập nhanh đội PK',()=>{
+    if(ui.matchmaking){
+      return ui.matchmaking.runWithCountdown({
+        durationMs:1650,
+        badge:'ĐẤU TRƯỜNG PK · GIA NHẬP NHANH',
+        subtitle:'Đang dò tìm phòng đấu PK phù hợp…',
+        action:()=>ui.client.quickJoinRoom(),
+      });
+    }
+    return ui.run(()=>ui.client.quickJoinRoom());
+  },546,442,{testId:'m82-quick-join'});
   ui.quickJoin.append(art(ui,'word_quickplay_onlyfont_t',69,12));ui.content.append(ui.quickJoin,art(ui,'ico_pvp',581,451));
   ui.createButton=button(ui,'btn_create_team_t','Tạo đội PK',()=>ui.showCreateRoom(),527,499,{testId:'m81-open-create-room'});
   ui.findButton=button(ui,'btn_find_team_t','Tìm đội',()=>showFindRoom(ui),650,499,{testId:'m84-find-room'});
@@ -266,7 +340,19 @@ export function buildNativeRoom(ui){
   ui.roomCards=at(element('section',null,'m84-room-roster'),0,0,808,399);ui.roomCards.setAttribute('aria-label','Đội hình hai phe');ui.content.append(ui.roomCards);
   ui.roomMap=at(assetImage(ui.assets.m3.maps[String(ui.state?.flow?.mapId)]?.preview,mapName(ui.state?.flow?.mapId)),509,433,168,100);ui.content.append(ui.roomMap,art(ui,'startgame_background_t',498,424));
   ui.readyButton=button(ui,'ready_button_t','Sẵn sàng',()=>ui.run(()=>{const self=ui.state.flow.roster.find(c=>c.accountId===ui.state.accountId);return ui.client.setReady(!self?.ready);}),688,440,{testId:'m8-ready'});
-  ui.startButton=button(ui,'startgame_button_t','Vào game',()=>ui.run(()=>ui.client.startMatch()),688,440,{testId:'m8-start'});
+  ui.startButton=button(ui,'startgame_button_t','Vào game',()=>{
+    if(ui.matchmaking){
+      const managed=sharedWaitingRoom(ui.state);
+      const durationMs=managed&&managed.human_count>1?1250:1900;
+      return ui.matchmaking.runWithCountdown({
+        durationMs,
+        badge:'PHÒNG ĐẤU PK · GHÉP ĐỘI',
+        subtitle:'Đang ghép đội hình 2 phe & kết nối chiến trường…',
+        action:()=>ui.client.startMatch(),
+      });
+    }
+    return ui.run(()=>ui.client.startMatch());
+  },688,440,{testId:'m8-start'});
   ui.ownerCancel=button(ui,'button_2_s_blue','Hủy sẵn sàng',()=>ui.run(()=>ui.client.setReady(false)),687,528,{testId:'m81-owner-cancel-ready'});
   ui.ownerCancel.append(label('Hủy sẵn sàng',0,2,86,22,'m84-cancel-label'));
   ui.changeCamp=button(ui,'button_2_blue','Đổi phe',()=>ui.run(()=>ui.client.changeRoomCamp()),595,404,{icon:'b2_changeteam_t',testId:'m82-change-camp'});

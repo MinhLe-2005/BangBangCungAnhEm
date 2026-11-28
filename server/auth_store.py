@@ -1,9 +1,55 @@
 """Existing local web login semantics, persisted transactionally in SQLite."""
 import hashlib
 import secrets
+import threading
 import time
 from storage import connection
 from account_lifecycle import account_lock, blocked, valid_user
+
+_RATE_LOCK = threading.Lock()
+_FAIL_BY_IP: dict[str, list[float]] = {}
+_SIGNUP_BY_IP: dict[str, list[float]] = {}
+_LOCAL_IPS = frozenset(('', '127.0.0.1', '::1', 'localhost'))
+
+
+def _is_remote_ip(client_ip):
+    return bool(client_ip and client_ip not in _LOCAL_IPS)
+
+
+def _check_fail_rate(client_ip, now):
+    if not _is_remote_ip(client_ip):
+        return True
+    with _RATE_LOCK:
+        stamps = [t for t in _FAIL_BY_IP.get(client_ip, ()) if now - t < 60.0]
+        if stamps:
+            _FAIL_BY_IP[client_ip] = stamps
+        else:
+            _FAIL_BY_IP.pop(client_ip, None)
+        return len(stamps) < 15
+
+
+def _record_fail(client_ip, now):
+    if not _is_remote_ip(client_ip):
+        return
+    with _RATE_LOCK:
+        if len(_FAIL_BY_IP) > 4096:
+            _FAIL_BY_IP.clear()
+        _FAIL_BY_IP.setdefault(client_ip, []).append(now)
+
+
+def _allow_signup(client_ip, now):
+    if not _is_remote_ip(client_ip):
+        return True
+    with _RATE_LOCK:
+        stamps = [t for t in _SIGNUP_BY_IP.get(client_ip, ()) if now - t < 600.0]
+        if len(stamps) >= 8:
+            _SIGNUP_BY_IP[client_ip] = stamps
+            return False
+        if len(_SIGNUP_BY_IP) > 4096:
+            _SIGNUP_BY_IP.clear()
+        stamps.append(now)
+        _SIGNUP_BY_IP[client_ip] = stamps
+        return True
 
 
 def hash_pw(password, salt):
@@ -21,8 +67,11 @@ class Store:
         db.execute('INSERT INTO sessions VALUES (?,?,?,?)',(token,username,cookie,time.time()+300))
         return token,cookie
 
-    def login(self, username, password):
+    def login(self, username, password, *, client_ip=None):
         username = username.strip()
+        now = time.time()
+        if not _check_fail_rate(client_ip, now):
+            return {'success':False,'message':'Nhập sai quá nhiều lần. Vui lòng chờ 1 phút rồi thử lại.'}
         # Explicit local test account requested by the owner. It still has a
         # stored salted password and follows the same session/identity checks.
         # Other accounts retain the existing registration/login length policy.
@@ -34,10 +83,13 @@ class Store:
                 return {'success':False,'message':'Tài khoản đã bị xóa. Liên hệ quản trị local.'}
             user = db.execute('SELECT salt,pw FROM users WHERE username=?',(username,)).fetchone()
             if user is None:
+                if not _allow_signup(client_ip, now):
+                    return {'success':False,'message':'Tạo quá nhiều tài khoản liên tiếp từ cùng mạng. Chờ ít phút rồi thử lại.'}
                 salt = secrets.token_hex(8)
                 db.execute('INSERT INTO users VALUES (?,?,?,?)',
-                           (username,salt,hash_pw(password,salt),int(time.time())))
+                           (username,salt,hash_pw(password,salt),int(now)))
             elif user['pw']!=hash_pw(password,user['salt']):
+                _record_fail(client_ip, now)
                 return {'success':False,'message':'Sai tài khoản hoặc mật khẩu.'}
             token,cookie = self._mint(db,username)
         return dict(success=True,username=username,loginToken=token,cookie=cookie)

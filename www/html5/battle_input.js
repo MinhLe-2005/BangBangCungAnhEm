@@ -50,17 +50,21 @@ export function basicFireDestination(position, aim, skill) {
  */
 export class BattleInput {
   constructor({canvas, client, worldPoint, getGeometry, getTarget = null,
+    onToggleScoreboard = null, onHoldScoreboard = null, onToggleTankAttr = null,
+    onSignal = null, onClosePanels = null,
     onMessage = () => {}, now = () => performance.now()}) {
     if (!canvas?.addEventListener || !client || typeof worldPoint !== 'function'
         || typeof getGeometry !== 'function') throw new TypeError('Battle input requires a canvas, client and geometry');
     this.canvas = canvas; this.client = client; this.worldPoint = worldPoint;
     this.getGeometry = getGeometry; this.getTarget = getTarget;
+    this.onToggleScoreboard = onToggleScoreboard; this.onHoldScoreboard = onHoldScoreboard;
+    this.onToggleTankAttr = onToggleTankAttr; this.onSignal = onSignal; this.onClosePanels = onClosePanels;
     this.onMessage = onMessage; this.now = now;
     this.document = canvas.ownerDocument ?? globalThis.document;
     this.window = this.document?.defaultView ?? globalThis.window;
     this.active = false; this.aim = null; this.pointerClient = null; this.lastMapAim = null;
     this.targetId = 0; this.heldFire = false; this.autoFire = false; this.autoKey = null;
-    this.keys = new Set(); this.listeners = []; this.destroyed = false;
+    this.keys = new Set(); this.listeners = []; this.destroyed = false; this.tabHeld = false;
     this.context = null; this.lastBasicRequestAt = null; this.lastAction = null;
     this.channel = null; this.selectedSlot=0; this.selectedEntry=null; this.fireKey=null; this.inputOptions=null;
     this.lastReason = null; this.pointerId = null;
@@ -159,6 +163,22 @@ export class BattleInput {
     return true;
   }
 
+  inBattleScene() {
+    return !this.destroyed && this.client.state?.phase === 'ready'
+      && this.client.state?.play?.phase === 'scene'
+      && Boolean(this.client.combat) && !this.client.combat.result
+      && !this.document?.querySelector?.('.m85-settings-surface');
+  }
+
+  dispatchHudAction(action) {
+    if (action === 71) { this.onToggleScoreboard?.(); return true; }
+    if (action === 72) { this.onToggleTankAttr?.(); return true; }
+    if (action === 90) { this.onSignal?.('atk'); return true; }
+    if (action === 88) { this.onSignal?.('bak'); return true; }
+    if (action === 67) { this.onSignal?.('mst'); return true; }
+    return false;
+  }
+
   releaseAll(reason = 'released') {
     this.keys.clear(); this.heldFire = false; this.pointerId = null; this.fireKey=null;
     this.selectedSlot=0;this.selectedEntry=null;
@@ -166,6 +186,9 @@ export class BattleInput {
     this.portraitAccountId = null;
     this.hoveredSkill = null; this.rangeFeedback = null;
     this.autoKey=null;
+    if (this.tabHeld && ['session', 'destroyed', 'settings', 'focus', 'hidden'].includes(reason)) {
+      this.tabHeld = false; this.onHoldScoreboard?.(false);
+    }
     if(['session','destroyed','escape','settings'].includes(reason))this.autoFire=false;
     if (this.channel) this.channel.suspended = true;
   }
@@ -200,6 +223,7 @@ export class BattleInput {
     if (!this.activate(now)) return;
     this.pointerMove(event);
     const key=nativeEventKey(event),action=this.inputOptions.byKey.get(key);
+    if(this.dispatchHudAction(action)){event.preventDefault?.();return;}
     if(action===1001){event.preventDefault?.();this.autoKey=key;return;}
     if(!Object.hasOwn(INPUT_ACTION_SLOTS,action))return;
     event.preventDefault?.();
@@ -243,8 +267,28 @@ export class BattleInput {
   keyDown(event) {
     const code = keyCode(event);
     if (code === 'Escape') { this.hoveredSkill = null; this.rangeFeedback = null; }
+    if (code === 'Escape' && !editable(event.target) && this.onClosePanels?.()) {
+      event.preventDefault?.(); return;
+    }
     if (code === 'Escape' && this.active) {
       event.preventDefault?.(); this.releaseAll('escape'); return;
+    }
+    if (!editable(event.target) && !event.ctrlKey && !event.metaKey && !event.altKey && this.inBattleScene()) {
+      if (code === 'Tab' || event.key === 'Tab') {
+        event.preventDefault?.();
+        if (!event.repeat && !this.tabHeld) {
+          this.tabHeld = true;
+          this.onHoldScoreboard?.(true);
+        }
+        return;
+      }
+      const hudOptions = nativeInputOptions(this.client.state?.meta?.settings);
+      const hudAction = hudOptions.byKey.get(nativeEventKey(event));
+      if ([71, 72, 90, 88, 67].includes(hudAction)) {
+        event.preventDefault?.();
+        if (!event.repeat) this.dispatchHudAction(hudAction);
+        return;
+      }
     }
     const current = this.current(this.now());
     if (!this.active || !current || editable(event.target)
@@ -261,6 +305,14 @@ export class BattleInput {
 
   keyUp(event) {
     const code = keyCode(event);
+    if (code === 'Tab' || event.key === 'Tab') {
+      if (this.tabHeld) {
+        this.tabHeld = false;
+        this.onHoldScoreboard?.(false);
+        event.preventDefault?.();
+      }
+      return;
+    }
     this.finishAutoToggle(event);
     if(nativeEventKey(event)===this.fireKey){this.heldFire=false;this.fireKey=null;}
     if (this.keys.delete(code) && this.active) event.preventDefault?.();

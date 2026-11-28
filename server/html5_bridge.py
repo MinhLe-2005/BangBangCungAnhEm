@@ -38,14 +38,14 @@ SESSION_CHECK_INTERVAL = 5.0
 CLIENT_IDLE_TIMEOUT = 90.0
 # Only operations exposed by the current outside-match UI. No chat messages,
 # arbitrary native commands, alternate TCP targets or authentication shortcuts.
-M8_MESSAGES = frozenset((60000, 60002, 60004, 60006, 60008, 350, 556, 557, 68, 69, 75, 76, 77, 78, 79, 88, 153, 155, 156, 157, 158, 159, 166, 200, 203, 204, 207, 210, 250, 304, 558,
+M8_MESSAGES = frozenset((60000, 60002, 60004, 60006, 60008, 60010, 350, 556, 557, 68, 69, 75, 76, 77, 78, 79, 88, 153, 155, 156, 157, 158, 159, 166, 200, 203, 204, 207, 210, 250, 304, 558,
                         320, 321, 322, 423, 424, 425, 426, 427, 430,
                         651, 652, 653, 654, 655, 656, 657, 658, 659, 660, 662, 663, 665, 666, 668, 669, 670, 672, 778))
 ALLOWED_MESSAGES = {
     "AUTH": frozenset((51, 52)),
     "GATE": frozenset((52, 54, 56, 61, 72, 165, 215, 501, 503, 509, 510, 512, 514, 552,
                        600, 601, 602, 605, 607, 610, 611, 613, 614)) | M8_MESSAGES,
-    "CHAT": frozenset((54, 60)),
+    "CHAT": frozenset((54, 60, 60020)),
 }
 
 
@@ -125,7 +125,10 @@ def _same_origin(handler):
         return False
     try:
         parsed = urlsplit(origin)
-        scheme = "https" if isinstance(handler.connection, ssl.SSLSocket) else "http"
+        peer = handler.client_address[0] if getattr(handler, "client_address", None) else ""
+        forwarded_https = (peer in ("127.0.0.1", "::1")
+                           and handler.headers.get("X-Forwarded-Proto", "").strip().lower() == "https")
+        scheme = "https" if (isinstance(handler.connection, ssl.SSLSocket) or forwarded_https) else "http"
         return (parsed.scheme == scheme and parsed.netloc.lower() == host.lower()
                 and parsed.username is None and not parsed.path.rstrip("/")
                 and not parsed.query and not parsed.fragment)
@@ -185,6 +188,7 @@ class NativeGuard:
         self.enter_sent = False
         self.ready_sent = False
         self.sync_sent = False
+        self.chat_bound = False
 
     def feed(self, data):
         self.buffer.extend(data)
@@ -268,6 +272,13 @@ class NativeGuard:
             return
         if self.bound_profile is None:
             raise WebSocketError("Native account must bind first", 1008)
+        if self.role == "CHAT" and mid == 60020:
+            if len(body) > 768:
+                raise WebSocketError("Chat frame too large", 1008)
+            data = json.loads(body.decode("utf-8"))
+            if not isinstance(data, dict) or not isinstance(data.get("channel"), str) or not isinstance(data.get("text"), str):
+                raise WebSocketError("Invalid chat payload", 1008)
+            return
         if self.role == "CHAT" and mid == 60:
             # SystemHeartBeat.writeToStream emits UINT64 lowpart then hipart.
             # Native CHAT ignores the clock value, but the HTML5 wire shape
@@ -396,6 +407,13 @@ class NativeGuard:
             # M45 shop-v1 has its own strict schema; C250 stays unchanged.
             from normal_shop import decode_request
             decode_request(body)
+            return
+        if mid == 60010:
+            if len(body) != 9:
+                raise ValueError('M8 battle signal length')
+            scene, kind, _, _ = struct.unpack('<IBhh', body)
+            if not scene or kind not in (1, 2, 3):
+                raise ValueError('M8 battle signal fields')
             return
         pos = 0
 
@@ -703,6 +721,8 @@ def handle_websocket(handler, *, session, store):
     thread = threading.Thread(target=from_native, name="bb-html5-" + role.lower(), daemon=True)
     thread.start()
     fragment = None
+    chat_sub = None
+    import live_chat
     try:
         while not closed.is_set():
             final, opcode, payload = _read_ws(handler.rfile)
@@ -735,7 +755,13 @@ def handle_websocket(handler, *, session, store):
             if not lease.active():
                 raise WebSocketError("Web session expired", 1008)
             for frame in guard.feed(payload):
+                f_mid, = struct.unpack_from("<H", frame, 2)
+                if role == "CHAT" and f_mid == 60020:
+                    live_chat.handle_ws_frame(lease.username, frame[8:])
+                    continue
                 native.sendall(frame)
+                if role == "CHAT" and f_mid == 54 and chat_sub is None:
+                    chat_sub = live_chat.subscribe_ws(lease.username, send_ws)
     except WebSocketError as exc:
         send_close(exc.code, str(exc))
     except socket.timeout:
@@ -745,6 +771,7 @@ def handle_websocket(handler, *, session, store):
     except Exception:
         send_close(1011, "Session service unavailable")
     finally:
+        live_chat.unsubscribe_ws(chat_sub)
         closed.set()
         try:
             native.shutdown(socket.SHUT_RDWR)

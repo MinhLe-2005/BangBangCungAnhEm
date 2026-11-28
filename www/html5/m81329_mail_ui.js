@@ -1,5 +1,23 @@
 import {element,actionButton,numberText,assetImage} from './m8_ui_helpers.js';
 import {createNativePanel} from './m81_native_panel.js';
+
+const MAIL_REZ = Object.freeze({
+  caption: '/rez/zh_CN/gui_summer/controls/email/aa25d0bb4d68d78842a5b1db51be2365.png',
+  rowUp: '/rez/zh_CN/gui_summer/controls/email/b66da0c74baf580f732be350a415774d.png',
+  rowSelect: '/rez/zh_CN/gui_summer/controls/email/20561708b0f60c973169404d61b75711.png',
+  rightBk: '/rez/zh_CN/gui_summer/controls/email/da3dccc3c85d081d44e9a52c13f70e84.png',
+  envUnread: '/rez/zh_CN/gui_summer/controls/email/b88f9378f446c457a439d64bbabe1f15.png',
+  envRead: '/rez/zh_CN/gui_summer/controls/email/7c8cfe9bb97299a5473009f9070f342b.png',
+  itemCell: '/rez/zh_CN/gui_summer/controls/email/73866d1ecdabf5eb902af38ad53b2170.png',
+});
+
+function mailImg(src, className = '') {
+  const img = element('img', null, className);
+  img.alt = ''; img.draggable = false; img.src = src;
+  img.addEventListener('error', () => { img.hidden = true; }, {once: true});
+  return img;
+}
+
 const date=value=>new Date(Number(value)*1000).toLocaleString('vi-VN');
 export function mailLifetime(mail,now=Date.now()/1000){
   if(!mail.claimed)return 'Chưa nhận quà';
@@ -18,7 +36,11 @@ export class M81329Mailbox{
     this.panel=createNativePanel({assets:panelAssets,width:860,height:552,kind:'box1',state:'BOTTOM_BAR'});
     this.panel.root.classList.add('m81329-mail-frame');this.panel.root.setAttribute('role','dialog');this.panel.root.setAttribute('aria-modal','true');this.panel.root.setAttribute('aria-label','Hòm thư');
     this.body=element('section',null,'m81329-mail-body');this.panel.content.append(this.body);
-    this.close=actionButton('×',()=>this.requestClose(),{className:'m81329-mail-close',title:'Đóng hòm thư',testId:'mail-close'});this.close.setAttribute('aria-label','Đóng hòm thư');
+
+    const closeAsset = panelAssets['public.close'];
+    this.close=actionButton(closeAsset?'':'×',()=>this.requestClose(),{className:'m81329-mail-close'+(closeAsset?' is-native':''),title:'Đóng hòm thư',testId:'mail-close'});
+    this.close.setAttribute('aria-label','Đóng hòm thư');
+    if(closeAsset)this.close.append(assetImage(closeAsset,''));
     this.panel.root.append(this.close);this.host.replaceChildren(style,this.panel.root);
     this.keydown=event=>{
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();this.requestClose();}
@@ -98,7 +120,11 @@ export class M81329Mailbox{
     const now=(Date.now()+(state.clockOffset||0))/1000;
     const active=document.activeElement?.dataset?.testid;
     this.body.replaceChildren();this.close.disabled=!!this.pending;
-    const title=element('h2','THƯ','m81329-mail-title'),stats=element('p',`${numberText(state.total_inbox??state.total)}/30 thư · ${numberText(state.unread)} chưa đọc`,'m81329-mail-count');
+
+    const titleWrap=element('div',null,'m81329-mail-title');
+    titleWrap.append(mailImg(MAIL_REZ.caption,'m81329-mail-caption-art'),element('span','HÒM THƯ HỆ THỐNG'));
+
+    const stats=element('p',`${numberText(state.total_inbox??state.total)}/30 thư · ${numberText(state.unread)} chưa đọc`,'m81329-mail-count');
     const refresh=actionButton('Làm mới',()=>this.refresh(),{disabled:!this.available,testId:'mail-refresh'});
     const tabs=element('nav',null,'m81329-mail-tabs');tabs.setAttribute('aria-label','Loại thư');
     for(const [filter,label] of [['all','Hộp thư đến'],['unread','Thư chưa đọc']]){
@@ -106,13 +132,15 @@ export class M81329Mailbox{
         {disabled:!this.available,className:'m81329-mail-tab',testId:`mail-tab-${filter}`});
       tab.setAttribute('aria-pressed',String(this.filter===filter));tabs.append(tab);
     }
-    const toolbar=element('div',null,'m81329-mail-toolbar');toolbar.append(tabs,stats,refresh);this.body.append(title,toolbar);
+    const toolbar=element('div',null,'m81329-mail-toolbar');toolbar.append(tabs,stats,refresh);this.body.append(titleWrap,toolbar);
     const main=element('div',null,'m81329-mail-main'),listPanel=element('section',null,'m81329-mail-list-panel'),list=element('div',null,'m81329-mail-list');list.setAttribute('aria-label','Danh sách thư');
     for(const mail of state.rows){
+      const isSelected = this.selected === mail.id;
       const row=element('div',null,'m81329-mail-row-wrap');
       const button=actionButton('',()=>this.select(mail.id),{disabled:!this.available,className:'m81329-mail-row',testId:`mail-row-${mail.id}`});
-      button.setAttribute('aria-pressed',String(this.selected===mail.id));button.dataset.read=String(mail.read);
-      const emblem=element('span','✉','m81329-mail-envelope');emblem.setAttribute('aria-hidden','true');
+      button.setAttribute('aria-pressed',String(isSelected));button.dataset.read=String(mail.read);
+      button.append(mailImg(isSelected ? MAIL_REZ.rowSelect : MAIL_REZ.rowUp, 'm81329-mail-row-bg'));
+      const emblem = mailImg(mail.read ? MAIL_REZ.envRead : MAIL_REZ.envUnread, 'm81329-mail-envelope-img');
       const copy=element('span',null,'m81329-mail-row-copy');
       copy.append(element('strong',mail.subject),element('small',`Từ: ${mail.sender}`),element('small',mailLifetime(mail,now),'m81329-mail-lifetime'));
       button.append(emblem,copy);
@@ -122,6 +150,7 @@ export class M81329Mailbox{
     }
     if(!state.rows.length)list.append(element('p',this.pending==='list'?'Đang tải thư…':this.filter==='unread'?'Không có thư chưa đọc.':'Chưa có thư. Thư tiếp tế sẽ xuất hiện ở đây.','m81329-mail-empty'));
     const detail=element('article',null,'m81329-mail-detail'),mail=state.details[this.selected];
+    detail.append(mailImg(MAIL_REZ.rightBk, 'm81329-mail-detail-bg'));
     if(mail){
       const header=element('div',null,'m81329-mail-heading');
       header.append(element('p',`Người gửi: ${mail.sender}`,'m81329-mail-sender'),element('h3',mail.subject));
@@ -130,11 +159,13 @@ export class M81329Mailbox{
       const rewards=element('ul',null,'m81329-mail-rewards');
       for(const reward of mail.rewards){
         const row=element('li'),icon=this.rewardIcon(reward);row.title=`${reward.name} × ${numberText(reward.quantity)}`;
-        if(icon)row.append(assetImage(icon,reward.name));
-        row.append(element('span',reward.name),element('b',`× ${numberText(reward.quantity)}`));rewards.append(row);
+        const iconCell=element('div',null,'m81329-mail-reward-cell');
+        iconCell.append(mailImg(MAIL_REZ.itemCell,'m81329-mail-cell-bg'));
+        if(icon)iconCell.append(assetImage(icon,reward.name));
+        row.append(iconCell,element('span',reward.name),element('b',`×${numberText(reward.quantity)}`));rewards.append(row);
       }
       detail.append(header,letter,rewards,element('p',mailLifetime(mail,now),'m81329-mail-policy'));
-    }else detail.append(element('p',this.pending==='read'?'Đang mở thư…':'Chọn một lá thư để xem và nhận quà.','m81329-mail-empty'));
+    }else detail.append(element('p',this.pending==='read'?'Đang mở thư…':'Chọn một lá thư bên trái để xem nội dung và nhận quà tiếp tế.','m81329-mail-empty'));
     const bottom=element('div',null,'m81329-mail-bottom');bottom.append(
       actionButton('‹',()=>this.refresh(Math.max(0,state.offset-state.limit)),{disabled:!this.available||state.offset===0,title:'Trang trước',testId:'mail-prev'}),
       element('span',`${Math.floor(state.offset/state.limit)+1}/${Math.max(1,Math.ceil(state.total/state.limit))}`),

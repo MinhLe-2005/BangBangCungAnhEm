@@ -594,7 +594,7 @@ class BattleService:
         bind, entry and settlement remain synchronous ordered barriers.
         """
         self._ensure()
-        if int(mid) not in (501,503,510,514) or not {501:9,503:13,510:12,514:8}[int(mid)]<=len(payload)<=128:return False
+        if int(mid) not in (501,503,510,514,60010) or not {501:9,503:13,510:12,514:8,60010:9}[int(mid)]<=len(payload)<=128:return False
         try:
             self._commands.put_nowait(('handle',(int(profile),int(mid),bytes(payload)),None,None))
         except queue.Full:return False
@@ -606,8 +606,29 @@ class BattleService:
     def _handle(self,profile,mid,payload):
         match=self._match(profile)
         if (match is None or match.phase!='battle' or profile not in match.connected
-                or profile not in match.entered or mid not in (501,503,510,514)
-                or not {501:9,503:13,510:12,514:8}[mid]<=len(payload)<=128):
+                or profile not in match.entered or mid not in (501,503,510,514,60010)
+                or not {501:9,503:13,510:12,514:8,60010:9}[mid]<=len(payload)<=128):
+            return
+        if mid==60010:
+            if len(payload)!=9 or match.arena.pk.get('finished'):return
+            scene,kind,sx,sy=struct.unpack('<IBhh',payload)
+            if scene!=match.arena.scene_id or kind not in (1,2,3):return
+            now_mono=time.monotonic()
+            times=getattr(match,'signal_times',None)
+            if times is None:
+                times=match.signal_times={}
+            if now_mono-times.get(profile,-10.0)<1.8:return
+            actor=match.arena.actors.get(match.objects.get(profile))
+            if actor is None:return
+            times[profile]=now_mono
+            sx=max(0,min(int(match.arena.geometry.width),sx))
+            sy=max(0,min(int(match.arena.geometry.height),sy))
+            sname=str(match.states.get(profile,{}).get('name') or getattr(actor,'name','') or '').encode('utf-8')[:64]
+            sbody=struct.pack('<IIBhhH',scene,int(profile),kind,sx,sy,len(sname))+sname
+            from battle_participants import TargetedPacket,human
+            viewers=tuple(a.id for a in match.arena.actors.values() if human(a) and a.camp==actor.camp)
+            if viewers:
+                self._fanout(match,[TargetedPacket(60011,sbody,viewers=viewers)])
             return
         if mid==503:
             scene,target,slot=struct.unpack_from('<IIB',payload)

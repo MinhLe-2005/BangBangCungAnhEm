@@ -1,0 +1,495 @@
+/* ==========================================================================
+   Authentic BangBang ZingMe UI Pack:
+   - Matchmaking Radar & Stopwatch Overlay (WaitMatching)
+   - Smooth 5v5 VS Loading Bars & Loading Team Chat
+   - ZingMe Login / Quick-Register Screen
+   - Native Header Mail Icon + Floating New-Mail Tip
+   - Polished Create-Room & Ranked League Panel
+   - Live Hall / Room Chat Box
+   ========================================================================== */
+
+/* 1. Matchmaking Radar & Stopwatch Overlay */
+.m8-zing-match-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 68;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(4, 24, 48, 0.52), rgba(1, 10, 22, 0.78));
+  backdrop-filter: blur(1.5px);
+}
+.m8-zing-match-card {
+  position: relative;
+  width: 779px;
+  height: 303px;
+  display: flex;
+  align-items: center;
+  padding: 24px 36px;
+  filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.75));
+  animation: m8-zing-card-in 0.22s cubic-bezier(0.2, 1.15, 0.4, 1) both;
+}
+@keyframes m8-zing-card-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+.m8-zing-match-bg {
+  position: absolute;
+  inset: 0;
+  width: 779px !important;
+  height: 303px !important;
+  z-index: 0;
+  pointer-events: none;
+}
+.m8-zing-match-radar {
+  position: relative;
+  z-index: 1;
+  width: 196px;
+  height: 196px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 12px;
+}
+.m8-zing-radar-ring {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(92, 228, 255, 0.65);
+  box-shadow: 0 0 16px rgba(48, 208, 255, 0.45), inset 0 0 14px rgba(48, 208, 255, 0.25);
+  pointer-events: none;
+}
+.m8-zing-radar-ring.ring-1 { animation: m8-radar-pulse 2s ease-out infinite; }
+.m8-zing-radar-ring.ring-2 { animation: m8-radar-pulse 2s ease-out 1s infinite; }
+@keyframes m8-radar-pulse {
+  0% { transform: scale(0.76); opacity: 0.9; }
+  100% { transform: scale(1.14); opacity: 0; }
+}
+.m8-zing-radar-sweep {
+  position: absolute;
+  inset: 18px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(84, 232, 255, 0.36), transparent 42%);
+  animation: m8-radar-spin 2.4s linear infinite;
+  pointer-events: none;
+}
+@keyframes m8-radar-spin {
+  to { transform: rotate(360deg); }
+}
+.m8-zing-match-avatar {
+  position: relative;
+  z-index: 2;
+  width: 146px;
+  height: 146px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 4px 10px rgba(0, 20, 44, 0.75));
+}
+.m8-zing-match-tank-name {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 2px 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #0b5d8c, #053352);
+  border: 1px solid #7fe2ff;
+  font: bold 12px Tahoma, Arial, sans-serif;
+  color: #fff6b3;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000;
+}
+.m8-zing-match-info {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  padding: 0 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+.m8-zing-match-mode {
+  padding: 3px 14px;
+  border-radius: 14px;
+  background: rgba(4, 42, 72, 0.78);
+  border: 1px solid rgba(126, 224, 255, 0.55);
+  font: bold 12px Tahoma, Arial, sans-serif;
+  color: #8eeeff;
+  letter-spacing: 0.8px;
+}
+.m8-zing-match-words {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.m8-zing-word-main { height: 24px; width: auto; }
+.m8-zing-word-text {
+  font: bold 15px Tahoma, Arial, sans-serif;
+  color: #ffffff;
+  text-shadow: 0 2px 4px rgba(0, 26, 52, 0.95);
+}
+.m8-zing-match-timer-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 26px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(3, 30, 54, 0.88), rgba(6, 50, 82, 0.86));
+  border: 1.5px solid #6bd8ff;
+  box-shadow: inset 0 0 14px rgba(0, 180, 255, 0.22);
+}
+.m8-zing-timer-caption {
+  font: bold 10px Tahoma, sans-serif;
+  color: #9fe5ff;
+  letter-spacing: 1px;
+}
+.m8-zing-timer-digits {
+  font: 900 38px/1.08 "Trebuchet MS", Tahoma, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #ffe95c;
+  text-shadow: 0 2px 0 #7b3c00, 0 0 14px rgba(255, 214, 64, 0.65);
+  letter-spacing: 2px;
+}
+.m8-zing-timer-est {
+  font: 11px Tahoma, Arial, sans-serif;
+  color: #c8f2ff;
+}
+.m8-zing-match-tip {
+  margin: 0;
+  font: 12px/1.4 Tahoma, Arial, sans-serif;
+  color: #dcf6ff;
+  text-shadow: 0 1px 2px #02253f;
+  max-width: 360px;
+}
+.m8-zing-match-cancel-wrap {
+  position: relative;
+  z-index: 1;
+  width: 108px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.m8-zing-match-cancel {
+  position: relative !important;
+  width: 84px !important;
+  height: 84px !important;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.m8-zing-match-cancel:hover:not(:disabled) {
+  transform: scale(1.06);
+  filter: brightness(1.14);
+}
+.m8-zing-stop-img { width: 84px !important; height: 84px !important; }
+.m8-zing-cancel-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font: bold 12px Tahoma, sans-serif;
+  color: #ffd7c2;
+  text-shadow: 0 1px 2px #000;
+}
+.m8-zing-cancel-word { height: 20px; width: auto; display: none; }
+
+/* 2. Smooth 5v5 VS Loading Bars & Loading Chat */
+.m81-loading-progress {
+  transition: width 140ms linear;
+}
+.m86-loading-chat {
+  opacity: 0.96 !important;
+}
+.m86-loading-chat-send {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.m86-loading-chat-feed {
+  padding: 3px 12px;
+  border-radius: 12px;
+  background: rgba(2, 34, 68, 0.78);
+  border: 1px solid rgba(114, 212, 255, 0.45);
+  font: bold 12px/18px Tahoma, Arial, sans-serif;
+  color: #ffef99;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.m86-loading-chat-feed:empty { display: none; }
+
+/* 3. Native Header Mail Icon + Floating Tip */
+.m8-header > .m81329-mail-nav.m8-zing-mail-btn {
+  width: 44px !important;
+  height: 44px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  cursor: pointer;
+}
+.m8-zing-mail-btn .m8-zing-mail-bg {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 40px;
+  height: 40px;
+  pointer-events: none;
+}
+.m8-zing-mail-btn .m8-zing-mail-ico {
+  position: absolute;
+  left: 7px;
+  top: 8px;
+  width: 30px;
+  height: 26px;
+  object-fit: contain;
+  pointer-events: none;
+}
+.m8-zing-mail-badge {
+  position: absolute;
+  right: -4px;
+  top: -1px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #ff5d47, #c91d12);
+  border: 1.5px solid #fff3c4;
+  font: bold 10px/15px Tahoma, Arial, sans-serif;
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.m8-zing-mail-tip {
+  position: absolute;
+  left: 44px;
+  top: -2px;
+  width: 72px;
+  height: 50px;
+  object-fit: contain;
+  pointer-events: none;
+  animation: m8-mail-bob 1.5s ease-in-out infinite;
+}
+@keyframes m8-mail-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+/* 4. Authentic BangBang ZingMe Login & Quick-Register Screen */
+.m8-zing-login-logo {
+  position: absolute;
+  left: 285px;
+  top: 8px;
+  width: 430px;
+  height: 178px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 14px rgba(0, 20, 48, 0.65));
+}
+.m8-zing-login-sixcube {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  width: 96px;
+  height: 29px;
+  object-fit: contain;
+  opacity: 0.88;
+  pointer-events: none;
+}
+.m8-zing-login-host {
+  filter: drop-shadow(0 12px 28px rgba(0, 15, 36, 0.72));
+}
+.m8-zing-login-form {
+  position: absolute;
+  inset: 16px 26px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.m8-zing-login-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.m8-zing-login-tab {
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid #6ecbf0;
+  background: linear-gradient(180deg, #0d6394, #074268);
+  color: #cbeeff;
+  font: bold 13px Tahoma, Arial, sans-serif;
+  cursor: pointer;
+}
+.m8-zing-login-tab.is-active {
+  background: linear-gradient(180deg, #ffe270, #f29416);
+  border-color: #fff6be;
+  color: #4a2100;
+  text-shadow: 0 1px rgba(255, 255, 255, 0.55);
+  box-shadow: 0 2px 8px rgba(255, 196, 46, 0.4);
+}
+.m8-zing-login-form .m8-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin: 0;
+}
+.m8-zing-login-form .m8-field > span {
+  font: bold 12px Tahoma, Arial, sans-serif;
+  color: #dff6ff;
+  text-shadow: 0 1px 2px #03304f;
+}
+.m8-zing-login-form input {
+  width: 100%;
+  height: 36px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1.5px solid #7cd9fa;
+  background: linear-gradient(180deg, #042944, #073b5e);
+  color: #fffef0;
+  font: bold 14px Tahoma, Arial, sans-serif;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+.m8-zing-login-form input::placeholder {
+  color: #8cc4df;
+  font-weight: normal;
+}
+.m8-zing-login-hint {
+  margin: 0;
+  font: 11px/1.4 Tahoma, Arial, sans-serif;
+  color: #d6f4ff;
+  text-align: center;
+  min-height: 30px;
+}
+.m8-zing-login-submit {
+  position: relative;
+  align-self: center;
+  width: 168px !important;
+  height: 48px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+.m8-zing-login-submit > .m8-zing-btn-bk {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+.m8-zing-login-submit > .m8-zing-btn-word {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -52%);
+  width: 120px;
+  height: 26px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* 5. Create-Room Form ZingMe Beveled Selects & Native Button */
+body .m811-create-form select {
+  background: linear-gradient(180deg, #f4fbff, #d7effb) !important;
+  color: #083c5d !important;
+  border: 1.5px solid #5bc3eb !important;
+  border-radius: 5px !important;
+  font: bold 13px Tahoma, Arial, sans-serif !important;
+  height: 31px !important;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0, 35, 62, 0.35);
+}
+.m811-create-form .m8-field > span {
+  font: bold 12px Tahoma, Arial, sans-serif;
+  color: #e6f8ff;
+  text-shadow: 0 1px 2px #033354;
+}
+.m8-zing-create-confirm {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+.m8-zing-create-confirm .m8-zing-create-word {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 78px;
+  height: 21px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* 6. Live Chat in Hall & Waiting Room */
+.m84-native-chat .m84-chat-log {
+  pointer-events: auto !important;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #4cc2eb rgba(4, 40, 68, 0.5);
+  font: 12px/17px Tahoma, Arial, sans-serif;
+  color: #eaf8ff;
+}
+.m84-chat-row {
+  margin-bottom: 3px;
+  word-break: break-word;
+  text-shadow: 0 1px 2px rgba(0, 14, 28, 0.92);
+}
+.m84-chat-tag {
+  font-weight: bold;
+  margin-right: 4px;
+  color: #6ee2ff;
+}
+.m84-chat-tag.is-room { color: #8dff9e; }
+.m84-chat-tag.is-sys { color: #ffd46b; }
+.m84-chat-sender {
+  font-weight: bold;
+  color: #fff6b5;
+  margin-right: 4px;
+}
+.m84-chat-sender.is-vip {
+  color: #ffcc38;
+}
+.m84-chat-empty {
+  color: rgba(206, 238, 255, 0.72);
+  font-style: italic;
+  padding-top: 4px;
+}
+.m84-chat-live-input {
+  background: transparent !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  color: #fffef2 !important;
+  font: 12px/20px Tahoma, Arial, sans-serif !important;
+  padding: 0 4px !important;
+  height: 22px !important;
+}
+.m84-chat-live-input::placeholder {
+  color: rgba(202, 236, 255, 0.78);
+}
+.m84-chat-send-btn {
+  cursor: pointer;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}

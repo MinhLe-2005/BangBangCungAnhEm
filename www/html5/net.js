@@ -286,6 +286,7 @@ export class LobbyConnection {
       ensureCurrent();
       this.state.stages.lobby = true;
       const chat = channel('CHAT');
+      this.chat = chat;
       await chat.open(); ensureCurrent();
       chat.send(encodeBind(sessionKey, accountId));
       await chat.packet(3500); ensureCurrent();
@@ -342,6 +343,7 @@ export class LobbyConnection {
     const channels = this.channels;
     this.channels = [];
     this.gate = null;
+    this.chat = null;
     Object.assign(this.state.stages, {auth: false, gate: false, lobby: false, chat: false});
     this.state.latencyMs = null;
     await Promise.all(channels.map(channel => channel.close()));

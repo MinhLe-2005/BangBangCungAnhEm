@@ -33,6 +33,12 @@ export function encodeCacheSkillDestPos(sceneId, destX, destY) {
 /** Native settlement exit; server accepts only after its match has finished. */
 export function encodeExitBattleEnd() { return encodeFrame(613); }
 
+/** Allied tactical map ping (1=atk, 2=bak, 3=mst). */
+export function encodeBattleSignal(sceneId, kindCode, x, y) {
+  if (![1, 2, 3].includes(kindCode)) throw new RangeError('Signal kind must be 1, 2 or 3');
+  return frame(60010, new Writer().u32(sceneId).u8(kindCode).i16(x).i16(y));
+}
+
 function readUint64Decimal(r) {
   const low = BigInt(r.u32()), high = BigInt(r.u32());
   return ((high << 32n) | low).toString();
@@ -80,7 +86,7 @@ function readKillInfo(r) {
 }
 
 const HANDLED = new Set([1553, 1556, 1558, 1559, 1560, 1561, 1562, 1565, 1566,
-  1572, 1578, 1579, 1581, 1583, 1585, 1589, 1590, 1595, 1603, 1605, 1708, 1710,1731,1732,1733,1734,1735,1736]);
+  1572, 1578, 1579, 1581, 1583, 1585, 1589, 1590, 1595, 1603, 1605, 1708, 1710,1731,1732,1733,1734,1735,1736, 60011]);
 
 /** Return null for schemas owned by M2/M3 or not yet verified from source.
  * Message order and trailing bytes are preserved for the session reducer/guard.
@@ -205,6 +211,11 @@ export function decodeCombatPacket(msgId, payload) {
     case 1731:
     case 1710:
       result = { type: 'campScore', camp1: r.u32(), camp2: r.u32() };
+      break;
+    case 60011:
+      result = { type: 'battleSignal', sceneId: r.u32(), accountId: r.u32(),
+        kindCode: r.u8(), x: r.i16(), y: r.i16(), senderName: r.string() };
+      if (![1, 2, 3].includes(result.kindCode)) throw new RangeError('Invalid battle signal kind');
       break;
   }
   const consumed = r.offset, tail = r.rest();

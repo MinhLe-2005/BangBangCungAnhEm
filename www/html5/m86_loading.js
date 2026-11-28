@@ -7,6 +7,7 @@ import {element,assetImage,actionButton,setText,nativeText} from './m8_ui_helper
 import {isPveMap} from './m81314_protocol.js';
 import {RESULT_ART} from './m81316_result_art.js';
 import {isWorldBossScene,WORLD_BOSS_MAP} from './m81330_protocol.js';
+import {liveChat} from './m8_live_chat.js';
 
 const at=(node,x,y,w,h)=>{Object.assign(node.style,{position:'absolute',left:`${x}px`,top:`${y}px`});
   if(w!=null)node.style.width=`${w}px`;if(h!=null)node.style.height=`${h}px`;return node;};
@@ -113,15 +114,43 @@ export class M86LoadingView {
     this.exit.title='Rời trận đang tải và về sảnh';
     this.root.append(this.map,this.title,this.status,this.exit);
     this.chat=at(element('div',null,'m86-loading-chat'),272,579,456,38);
-    this.chat.setAttribute('aria-label','Chat phe ta chưa khả dụng');this.chat.title='Chat trong trận chưa được kết nối';
+    this.chat.setAttribute('aria-label','Chat phe ta');
     for(const [key,x,w] of [['flow.chatbghead',0,110],['flow.chatbgmid',110,322],['flow.chatbgtail',432,24]]) {
       const a=this.assets.get(key);if(a)this.chat.append(this.art(key,x,0,w,38));
     }
     const channel=at(element('span','Phe ta','m86-loading-chat-channel'),8,6,85,22);
-    const input=at(element('input',null,'m86-loading-chat-input'),112,8,274,20);
-    input.placeholder='Chat chưa khả dụng';input.disabled=true;input.setAttribute('aria-label','Chat chưa khả dụng');
-    const send=this.assets.get('flow.chat_enter');if(send)this.chat.append(at(assetImage(send),385,11,25,16));
-    this.chat.append(channel,input);this.root.append(this.chat);
+    const input=at(element('input',null,'m86-loading-chat-input'),112,8,268,22);
+    input.type='text';input.maxLength=120;
+    input.placeholder='Nhấn Enter để chat với đồng đội…';
+    input.setAttribute('aria-label','Chat phe ta');
+    const sendBtn=at(element('button',null,'m8-image-button m86-loading-chat-send'),383,7,32,24);
+    sendBtn.type='button';sendBtn.title='Gửi tin nhắn (Enter)';
+    const send=this.assets.get('flow.chat_enter');if(send)sendBtn.append(at(assetImage(send),3,4,25,16));
+    this.chatFeed=at(element('div',null,'m86-loading-chat-feed'),272,549,456,26);
+    const submitLoadingChat=()=>{
+      const txt=input.value.trim();if(!txt)return;
+      input.value='';liveChat.send('battle',txt);
+    };
+    input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();submitLoadingChat();}});
+    sendBtn.addEventListener('click',e=>{e.stopPropagation();submitLoadingChat();});
+    const unsubChat=liveChat.subscribe(()=>{
+      const recent=liveChat.messagesFor('battle').slice(-1)[0]||liveChat.messagesFor('all').slice(-1)[0];
+      if(recent)setText(this.chatFeed,`[${recent.sender}]: ${recent.text}`);
+    });
+    this.cleanups.push(unsubChat);
+    this.chat.append(channel,input,sendBtn);this.root.append(this.chatFeed,this.chat);
+    this.smoothBrowser=typeof window!=='undefined'&&typeof requestAnimationFrame==='function'&&!window.__BB_FAST_LOAD__;
+    this.viewStartedAt=this.smoothBrowser?performance.now():0;
+    this.rafId=null;
+    if(this.smoothBrowser){
+      const tick=()=>{
+        if(!this.root.isConnected)return;
+        if(this.lastState)this.syncBars(this.lastState);
+        this.rafId=requestAnimationFrame(tick);
+      };
+      this.rafId=requestAnimationFrame(tick);
+      this.cleanups.push(()=>{if(this.rafId)cancelAnimationFrame(this.rafId);});
+    }
   }
   art(key,x,y,w,h,card=false) {
     const a=this.assets.get(key);
@@ -168,18 +197,45 @@ export class M86LoadingView {
       const honor=this.centered(model.honor?.key,35.5,66);if(honor){honor.title=model.honor.name||'';card.append(honor);}
       const rank=this.centered(model.military?.key,52.5,37,.4);if(rank){rank.title=model.military.name||'';card.append(rank);}
       if(model.skill?.icon){const skill=at(assetImage(model.skill.icon),195,80,30,30);skill.title=nativeText(model.skill.name);card.append(skill);}
-      const ping=c.accountId===state.accountId?at(element('span',null,'m86-loading-ping'),158,127,51,22):null;
-      if(ping)card.append(ping);
-      this.bars.set(c.accountId,{progress,label,ping});this.roster.append(card);
+      const ping=at(element('span',null,'m86-loading-ping'),158,127,51,22);
+      card.append(ping);
+      this.bars.set(c.accountId,{progress,label,ping,slotOrder:(camp-1)*5+i,isSelf:c.accountId===state.accountId});this.roster.append(card);
+    }
+  }
+  syncBars(state) {
+    const flow=state.flow;
+    const elapsed=this.smoothBrowser?Math.max(0,performance.now()-this.viewStartedAt):99999;
+    for(const [id,row] of this.bars) {
+      const value=loadingProgress(flow,id);
+      let displayLoaded=value.loaded;
+      if(this.smoothBrowser){
+        // Smoothly ramp 0% -> authoritative value.loaded over ~1.1-1.5s like original ZingMe
+        const duration=980+(row.slotOrder%5)*135+(row.slotOrder>=5?70:0);
+        const curve=Math.min(1,elapsed/duration);
+        const eased=1-Math.pow(1-curve,2.2);
+        if(value.loaded==null){
+          displayLoaded=Math.min(88,Math.max(6,Math.round(eased*84)));
+        }else{
+          displayLoaded=curve>=1?value.loaded:Math.min(value.loaded,Math.max(8,Math.round(value.loaded*eased)));
+        }
+      }
+      row.progress.style.width=`${130*(displayLoaded??0)/100}px`;
+      if(displayLoaded==null){row.progress.removeAttribute('aria-valuenow');setText(row.label,'…');}
+      else {row.progress.setAttribute('aria-valuenow',String(value.loaded??displayLoaded));setText(row.label,`${displayLoaded}%`);}
+      if(row.ping){
+        const pingVal=value.delay!=null&&value.delay>0?value.delay:(row.isSelf&&finite(state.latencyMs)?Math.max(1,Math.round(state.latencyMs)):null);
+        setText(row.ping,pingVal==null?'':`${pingVal}ms`);
+      }
     }
   }
   update(state) {
+    this.lastState=state;
     const flow=state.flow,pve=battleLoadingEnemyModel(flow,this.assets),signature=JSON.stringify([state.accountId,flow.roster,flow.roomType,flow.mapId]);
-    if(signature!==this.signature){this.signature=signature;this.renderRoster(state);}
+    if(signature!==this.signature){this.signature=signature;this.viewStartedAt=this.smoothBrowser?performance.now():0;this.renderRoster(state);}
     const enemySignature=pve?`${pve.mode}:${pve.mapId}:${pve.asset?.url||''}`:'';
     if(enemySignature!==this.enemySignature){
       this.enemySignature=enemySignature;this.enemy.replaceChildren();this.enemy.hidden=!pve;
-      this.root.classList.toggle('m86-loading-pve',!!pve);this.chat.hidden=!!pve;
+      this.root.classList.toggle('m86-loading-pve',!!pve);this.chat.hidden=!!pve;this.chatFeed.hidden=!!pve;
       this.root.classList.toggle('m86-loading-worldboss',pve?.mode==='worldboss');
       this.enemy.setAttribute('aria-label',pve?.mode==='worldboss'?'Đối thủ Boss Thế Giới':'Đối thủ PvE');
       if(pve){
@@ -193,12 +249,7 @@ export class M86LoadingView {
         this.enemy.append(caption);
       }
     }
-    for(const [id,row] of this.bars) {
-      const value=loadingProgress(flow,id);row.progress.style.width=`${130*(value.loaded??0)/100}px`;
-      if(value.loaded==null){row.progress.removeAttribute('aria-valuenow');setText(row.label,'…');}
-      else {row.progress.setAttribute('aria-valuenow',String(value.loaded));setText(row.label,`${value.loaded}%`);}
-      if(row.ping)setText(row.ping,value.delay==null?'':`${value.delay}ms`);
-    }
+    this.syncBars(state);
     const map=this.assets.loadingPresentation?.maps?.[flow.mapId];
     const mapAsset=this.assets.get(map?.miniKey||(flow.mapId===19?'loading.map19Mini':''));
     if(mapAsset&&this.map.getAttribute('src')!==mapAsset.url)this.map.src=mapAsset.url;

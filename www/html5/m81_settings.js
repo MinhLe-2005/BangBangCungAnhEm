@@ -55,7 +55,7 @@ export function setSettingsFlag(flags,bit,enabled) {
   if(!SETTINGS_FLAGS.some(row=>row.bit===bit))throw new Error('Thiết lập không hợp lệ.');
   return (enabled?(flags|bit):(flags&~bit))>>>0;
 }
-export const DEFAULT_SUPPORTED_ACTIONS = Object.freeze([82,69,32,1000]);
+export const DEFAULT_SUPPORTED_ACTIONS = Object.freeze([82,69,32,81,1000,1001,71,72,90,88,67]);
 export const DEFAULT_SUPPORTED_QUICKCAST = DEFAULT_QUICKCAST_SLOTS;
 export function visibleSettingsKeys(supported=DEFAULT_SUPPORTED_ACTIONS){return SETTINGS_KEYS.filter(row=>supported.includes(row.code));}
 export function visibleQuickcastSlots(supported=DEFAULT_SUPPORTED_QUICKCAST){return QUICKCAST_SLOTS.filter(slot=>supported.includes(slot));}
@@ -97,7 +97,7 @@ const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export const NATIVE_SETTINGS_ROWS=Object.freeze([
   [82,30,137,258,136],[69,30,160,258,160],[32,30,185,258,184],[81,30,209,258,209],
   [1000,30,232,120,235],[1001,30,257,120,259],[71,30,280,120,283],
-  [70,30,306,120,307],[90,210,232,300,234],[88,210,257,300,259],[67,210,280,300,282],
+  [70,30,306,120,307],[90,210,232,300,234],[88,210,257,300,259],[67,210,280,300,282],[72,210,306,300,307],
 ].map(([code,labelX,labelY,keyX,keyY])=>Object.freeze({code,labelX,labelY,keyX,keyY})));
 export function setAllQuickcast(slots,enabled,supported=DEFAULT_SUPPORTED_QUICKCAST){
   return supported.reduce((next,slot)=>toggleQuickcast(next,slot,enabled),[...slots]);
@@ -308,7 +308,7 @@ export class M81Settings {
     const bindings=settingsBindings(this.draft.options.keyBoardSet),frame=this.assets?.['settings.keyFrame'];
     for(const row of NATIVE_SETTINGS_ROWS){
       const setting=SETTINGS_KEYS.find(item=>item.code===row.code),supported=this.supportedActions.includes(row.code);
-      const label=position(element('span',setting.label,'m85-settings-row-label'),row.labelX,row.labelY,100,22);label.title=setting.label;body.append(label);
+      const label=position(element('span',setting.label,'m85-settings-row-label'),row.labelX,row.labelY,Math.max(86,row.keyX-row.labelX-4),22);label.title=setting.label;body.append(label);
       const key=this.artButton('keyFrame',`Đổi phím ${setting.label}`,row.keyX,row.keyY,()=>this.startCapture(row.code),{disabled:!this.mutable||!supported,testId:`m81-key-${row.code}`});
       key.classList.add('m85-settings-key');key.dataset.focusKey=`m81-key-${row.code}`;
       key.append(position(element('span',displayKeyName(bindings[row.code]),'m85-settings-key-label'),0,0,frame?.width||76,frame?.height||18));

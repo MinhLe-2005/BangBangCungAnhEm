@@ -1,4 +1,5 @@
 import {NATIVE_KEYCAPS} from './m81_native_keycaps.js';
+import {settingKeyName} from './m81_settings.js';
 import {cooldownView} from './combat_state.js';
 import {selfKdaView} from './team_hud_state.js';
 import {nativeHonorLayout, nativeHonorPhase, roboKillBannerPresentation} from './m71_kill_banner.js';
@@ -6,6 +7,7 @@ import {bindNativeSkillTooltip} from './m85_tank_ui.js';
 import {modeScoreView} from './m810_objectives.js';
 import {isDeathMap,deathBannerView} from './m811_death.js';
 import {m81338VisualExternal} from './m81338_level_looks.js';
+import {BattlePanels, SIGNAL_DEFS} from './m7_battle_panels.js';
 
 // Layout and resource joins: evidence/hud_audit/hud_layout_contract.json.
 // This module only presents accepted native state. It has no network handle.
@@ -277,6 +279,9 @@ export class RoboHud {
     this.objective = this.make('div', 'm7-objective');
     this.objectiveText = this.make('span', 'm7-objective-text', this.objective);
     this.kda = this.make('span', 'm7-kda', this.objective);
+    this.kda.title = 'Thông tin chiến trường (Phím G hoặc giữ Tab)';
+    this.listen(this.kda, 'pointerdown', event => { event.preventDefault(); event.stopPropagation(); this.onInteraction?.(); });
+    this.listen(this.kda, 'click', event => { event.stopPropagation(); this.toggleScoreboard(); });
     this.system = this.make('div', 'm7-system');
     this.systemBg = this.image('m7-system-bg', this.system);
     this.ping = this.make('span', 'm7-ping', this.system);
@@ -306,6 +311,9 @@ export class RoboHud {
     this.honorCurrent = null; this.honorHistory = [];
     this.bottom = this.make('div', 'm7-bottom');
     this.info = this.make('div', 'm7-self-info', this.bottom);
+    this.info.title = 'Xem thuộc tính Tank (Phím H)';
+    this.listen(this.info, 'pointerdown', event => { event.preventDefault(); event.stopPropagation(); this.onInteraction?.(); });
+    this.listen(this.info, 'click', event => { event.stopPropagation(); this.toggleTankAttr(); });
     this.life = this.make('div', 'm7-self-life', this.info);
     this.hpWord = this.image('m7-hp-word', this.info);
     this.hp = this.vital('hp', this.info); this.mp = this.vital('mp', this.info);
@@ -316,8 +324,10 @@ export class RoboHud {
       const labels = ['Tấn công', 'Rút lui', 'Tập hợp'];
       const button = this.button(`m7-signal m7-signal-${kind}`, labels[index], this.root,
         () => this.onSignal?.(kind));
-      return {kind, button, image: this.image('', button)};
+      this.listen(button, 'pointerdown', event => { if (event.button === 0) event.preventDefault(); });
+      return {kind, button, image: this.image('', button), keyLabel: this.make('span', 'm7-signal-key', button)};
     });
+    this.panels = new BattlePanels({hud: this, onInteraction: () => this.onInteraction?.()});
     this.relive = this.make('div', 'm7-relive'); this.relive.hidden = true;
     this.reliveBg = this.image('m7-relive-bg', this.relive);
     this.reliveAvatar = this.portraitNode('m7-relive-avatar', this.relive, .25);
@@ -665,15 +675,28 @@ export class RoboHud {
     this.updateVitals(self); this.skillRows = roboHudSkills(state, catalog, hudCatalog, now, this.castAvailability, this.last?.keyBindings);
     this.skillRows.forEach((row, index) => this.updateSkill(this.skills[index], row, connected && !self.dead && !state.result));
     this.updateBuffs(self, catalog, now);
-    this.signals.forEach(({kind, button, image}) => {
-      this.bindImage(image, `btn_signal_${kind}`); button.disabled = !this.onSignal || !connected;
-      button.title = `${{atk: 'Tấn công', bak: 'Rút lui', mst: 'Tập hợp'}[kind]}${this.onSignal ? '' : ' — tín hiệu chưa được kết nối'}`;
+    this.signals.forEach(({kind, button, image, keyLabel}) => {
+      const def = SIGNAL_DEFS[kind];
+      const bound = options.keyBindings?.[def.action] ?? def.action;
+      const shortKey = bound === 32 ? 'Spc' : bound === 1000 ? 'M1' : bound === 1001 ? 'M2' : settingKeyName(bound);
+      this.bindImage(image, `btn_signal_${kind}`);
+      text(keyLabel, shortKey);
+      const cooling = finite(options.signalCooldownMs) && options.signalCooldownMs > 0;
+      button.disabled = !this.onSignal || !connected;
+      button.classList.toggle('is-cooling', cooling);
+      button.title = `${def.label} (${settingKeyName(bound)})${this.onSignal ? (cooling ? ` · Chờ ${(options.signalCooldownMs / 1000).toFixed(1)}s` : '') : ' — tín hiệu chưa được kết nối'}`;
     });
     this.updateFeed(state, catalog, killFeed, now);
     this.updateRelive(state, catalog, self, killFeed, spectator, now);
     this.updateChat(chatMessages);
+    this.panels.update(options, options.metaState);
     text(this.status, options.message || ''); this.status.hidden = !options.message;
   }
+  toggleScoreboard() { return this.panels.toggleScoreboard(); }
+  setHoldScoreboard(held) { this.panels.setHoldScoreboard(held); }
+  toggleTankAttr() { return this.panels.toggleTankAttr(); }
+  closePanels() { return this.panels.closeAll(); }
+  setGarageCatalog(garageCatalog) { this.panels.setGarageCatalog(garageCatalog); }
   updateVitals(self) {
     const hasMP = self.maxMp > 0; this.info.classList.toggle('m7-has-mp', hasMP);
     this.bindImage(this.hpWord, 'word_hp'); this.bindImage(this.mpWord, 'word_mp');
@@ -922,12 +945,23 @@ export class RoboHud {
     const key = JSON.stringify(messages.slice(-4)); if (key === this.chatKey) return;
     this.chatKey = key; this.chatLog.replaceChildren();
     for (const message of messages.slice(-4)) {
-      const row = this.make('div', '', this.chatLog);
-      text(row, typeof message === 'string' ? message : `${message.name ? `${message.name}: ` : ''}${message.text || ''}`);
+      const row = this.make('div', 'm7-chat-line', this.chatLog);
+      if (typeof message === 'string') {
+        text(row, message);
+      } else {
+        if (message.name) {
+          const sender = this.make('strong', 'm7-chat-sender', row);
+          if (message.color) sender.style.color = message.color;
+          text(sender, `${message.name} `);
+        }
+        const body = this.make('span', '', row);
+        text(body, message.text || '');
+      }
     }
   }
   clear() {
     this.clearSkillHover();
+    this.panels?.clear();
     this.root.hidden = true; this.last = null; this.rows.forEach(row => this.releaseNode(row.button)); this.rows.clear();
     this.hideAnnouncement(); this.honorHistory = [];
     this.roundBanner.hidden=true;this.roundBannerKey=null;this.roundBanner.getAnimations?.().forEach(a=>a.cancel());
@@ -958,7 +992,9 @@ export class RoboHud {
         stackCount: drawnBuff?.stackCount, stackText: row.stackText, stackVisible: row.stackVisible,
         elapsedFraction: elapsed, maskVisible, hideExistTime: !!row.template.hudHideExistTime,
         receivedAt: drawnBuff?.receivedAt, durationMs: drawnBuff?.durationMs,
-        expiresAt: drawnBuff?.expiresAt, drawnAt})), missingAssets: [...this.missing]};
+        expiresAt: drawnBuff?.expiresAt, drawnAt})),
+      panels: {scoreboard: !this.panels.scoreRoot.hidden, tankAttr: !this.panels.attrRoot.hidden},
+      missingAssets: [...this.missing]};
   }
   destroy() { this.clear(); this.listeners.forEach(([node, type, fn]) => node.removeEventListener(type, fn)); this.listeners = []; this.root.remove(); }
 }

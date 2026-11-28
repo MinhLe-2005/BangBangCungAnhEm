@@ -2,7 +2,9 @@ import {M3Connection} from './m3.js';
 import {createCombatState, applyCombatPacket, beginPredictedStep,
   visualPosition} from './combat_state.js';
 import {encodeMoveForward, encodeUseSkill, encodeExitBattleEnd,
-  encodeAutoBullet, encodeCacheSkillDestPos} from './combat_protocol.js';
+  encodeAutoBullet, encodeCacheSkillDestPos, encodeBattleSignal} from './combat_protocol.js';
+
+const SIGNAL_KIND_CODES = Object.freeze({atk: 1, bak: 2, mst: 3});
 
 /** M4 extends the verified room lifecycle; combat state is a separate view. */
 export class M4Connection extends M3Connection {
@@ -11,7 +13,9 @@ export class M4Connection extends M3Connection {
     this.prepareSceneAssets = prepareScene;
     this.combat = null; this.sceneAssets = null; this.preparation = null;
     this.lastClock = null;
-    this.inputStats = {sentMove: 0, sentSkill: 0, sentAutoBullet: 0, sentChannelAim: 0};
+    this.inputStats = {sentMove: 0, sentSkill: 0, sentAutoBullet: 0, sentChannelAim: 0, sentSignal: 0};
+    this.serverBattleSignals = null;
+    this.lastSignalAt = -Infinity;
     this.getAim = () => null;
     this.prepareDynamicAssets = () => {};
   }
@@ -35,7 +39,12 @@ export class M4Connection extends M3Connection {
 
   async connect(credentials = null, automatic = false) {
     this.combat = null; this.sceneAssets = null; this.preparation = null; this.lastClock = null;
-    this.inputStats = {sentMove: 0, sentSkill: 0, sentAutoBullet: 0, sentChannelAim: 0};
+    this.inputStats = {sentMove: 0, sentSkill: 0, sentAutoBullet: 0, sentChannelAim: 0, sentSignal: 0};
+    this.lastSignalAt = -Infinity;
+    globalThis.fetch?.('/health', {cache: 'no-store'})
+      .then(res => (res?.ok ? res.json() : null))
+      .then(data => { this.serverBattleSignals = Boolean(data?.battle_signals); })
+      .catch(() => { this.serverBattleSignals = false; });
     return super.connect(credentials, automatic);
   }
 
@@ -141,6 +150,35 @@ export class M4Connection extends M3Connection {
     this.gate.send(encodeCacheSkillDestPos(this.combat.sceneId, x, y));
     this.inputStats.sentChannelAim += 1;
     return true;
+  }
+
+  sendSignal(kind, x, y, now = performance.now()) {
+    const kindCode = SIGNAL_KIND_CODES[kind];
+    if (!kindCode || this.state.phase !== 'ready' || this.state.play.phase !== 'scene'
+        || !this.combat || this.combat.result) {
+      return {ok: false, reason: 'unavailable'};
+    }
+    if (now - this.lastSignalAt < 2000) {
+      return {ok: false, reason: 'cooldown', remainingMs: Math.ceil(2000 - (now - this.lastSignalAt))};
+    }
+    const sx = Math.max(-32768, Math.min(32767, Math.trunc(Number(x) || 0)));
+    const sy = Math.max(-32768, Math.min(32767, Math.trunc(Number(y) || 0)));
+    this.lastSignalAt = now;
+    this.inputStats.sentSignal = (this.inputStats.sentSignal || 0) + 1;
+    if (this.serverBattleSignals === true && this.gate) {
+      this.gate.send(encodeBattleSignal(this.combat.sceneId, kindCode, sx, sy));
+    } else {
+      applyCombatPacket(this.combat, {
+        type: 'battleSignal',
+        sceneId: this.combat.sceneId,
+        accountId: this.state.accountId,
+        kindCode,
+        x: sx,
+        y: sy,
+        senderName: this.state.character?.name || this.state.meta?.character?.name || '',
+      }, now);
+    }
+    return {ok: true};
   }
 
   closeResult() {

@@ -242,7 +242,7 @@ async function renewPendingPreview(){
   }catch(error){message(error.message,true);}finally{state.previewing=false;syncControls();}
 }
 
-$('unlock-form').addEventListener('submit',async event=>{event.preventDefault();const input=$('secret'),secret=input.value;input.value='';$('unlock-submit').disabled=true;message('Đang xác thực…',false,'unlock-message');
+$('unlock-form').addEventListener('submit',async event=>{event.preventDefault();const input=$('secret'),secret=input.value.replace(/\s+/g,'');input.value='';$('unlock-submit').disabled=true;message('Đang xác thực…',false,'unlock-message');
   try{const result=await api('session',{method:'POST',body:{secret}});if(!result.authenticated||!result.csrf)throw new Error('Server chưa xác nhận phiên quản trị.');state.csrf=result.csrf;setAuthenticated(true);message('',false,'unlock-message');renderPending();await Promise.all([loadRecipients(true),loadCatalog(true)]);}
   catch(error){message(error.message,true,'unlock-message');}finally{$('unlock-submit').disabled=false;}});
 $('logout').addEventListener('click',async()=>{if(state.sending)return;try{await api('logout',{method:'POST',body:{}});state.csrf='';invalidatePreview();setAuthenticated(false);message('Trang đã khóa. Yêu cầu gửi chưa rõ kết quả (nếu có) vẫn được giữ trên tab này.',false,'unlock-message');}catch(error){message(error.message,true);}});

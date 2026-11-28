@@ -59,9 +59,10 @@ def database_path():
 @contextmanager
 def connection(path=None, *, write=False):
     target = Path(path).resolve() if path is not None else database_path()
-    db = sqlite3.connect(target.as_uri() + '?mode=rw', uri=True, timeout=10)
+    db = sqlite3.connect(target.as_uri() + '?mode=rw', uri=True, timeout=30)
     db.row_factory = sqlite3.Row
     try:
+        db.execute('PRAGMA busy_timeout=30000')
         db.execute('PRAGMA foreign_keys=ON')
         if db.execute('PRAGMA user_version').fetchone()[0] != SCHEMA_VERSION:
             raise RuntimeError('Unsupported SQLite schema; run tools/migrate_sqlite.py first')

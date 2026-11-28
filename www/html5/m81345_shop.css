@@ -1,23 +1,47 @@
-/* M45 normal shop only. Existing Fashion/Decoration selectors are unchanged. */
+/* Authentic BangBang ZingMe Shop Cards & Multi-Buy Dialog */
 .m81345-shop-card .m84-shop-card-name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.m81345-shop-description{margin:0;overflow:hidden;white-space:pre-line;font:12px/19px Tahoma,Arial,sans-serif;color:#164b66}
-.m81345-shop-card-rule{margin:0;font:700 12px/18px Tahoma,Arial,sans-serif;color:#176086;text-align:center;overflow:hidden}
-.m81345-shop-price{margin:0;font:700 15px/24px Tahoma,Arial,sans-serif;color:#784207;text-align:center;white-space:nowrap}
+.m81345-shop-portrait-wrap{display:flex;align-items:center;justify-content:center;overflow:visible;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(6,48,82,.28))}
+.m81345-shop-item-cell{position:relative;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.m81345-shop-cell-bg{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:contain;opacity:.92}
+.m81345-shop-description{margin:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;font:12px/18px Tahoma,Arial,sans-serif;color:#144966;text-align:center}
+.m81345-shop-card-rule{margin:0;font:700 11px/16px Tahoma,Arial,sans-serif;color:#0e6792;text-align:center;overflow:hidden}
+.m81345-shop-price-pill{display:flex;align-items:center;justify-content:center;gap:5px;overflow:hidden;border-radius:14px}
+.m81345-shop-price-bg{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:fill;opacity:.95;z-index:0}
+.m81345-shop-coin-icon{position:relative;z-index:1;width:22px!important;height:22px!important;flex:none}
+.m81345-shop-price-val{position:relative;z-index:1;font:700 14px/24px Tahoma,Arial,sans-serif;color:#7a3b00;text-shadow:0 1px rgba(255,255,255,.75);white-space:nowrap}
+.m81345-shop-achieved{width:90px!important;height:32px!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
 .m81345-shop-recovery{display:flex;align-items:center;justify-content:center;gap:12px;padding:3px 8px;box-sizing:border-box;background:#075f8f;color:#fff;border:1px solid #8cddff;border-radius:5px;font:12px Tahoma,Arial,sans-serif;z-index:6}
 .m81345-shop-recovery .m8-button{min-height:25px!important;padding:2px 9px!important}
-.m81345-shop-confirm{color:#164b66;font:13px Tahoma,Arial,sans-serif}
-.m81345-shop-dialog-body{display:flex;flex-direction:column;gap:8px;box-sizing:border-box;overflow:auto;scrollbar-color:#54b7df #d6f4ff}
-.m81345-shop-dialog-body h2{font-size:18px;line-height:24px;margin:0;text-align:center;flex-shrink:0}
-.m81345-shop-dialog-body .m8-note{margin:0;line-height:1.45;font-size:13px}
-.m81345-shop-hero{display:flex;gap:12px;align-items:center;min-height:65px;max-height:94px;flex-shrink:0;overflow:hidden}
-.m81345-shop-hero>div{min-width:0;max-height:90px;overflow:auto}
-.m81345-shop-choices{display:flex;gap:12px;align-items:center;flex-shrink:0}
-.m81345-shop-choices label{white-space:nowrap}.m81345-shop-choices input{width:75px;height:31px;margin-left:5px}
-.m81345-shop-choices select{height:31px;flex:1;min-width:0}
-.m81345-shop-dialog-details{overflow:auto;min-height:36px;flex:1;padding:9px 12px;background:#d8f5ff;border:1px solid #71bfdf;border-radius:5px;scrollbar-color:#54b7df #d6f4ff}
-.m81345-shop-rewards strong{display:block;margin:4px 0;color:#075b88}.m81345-shop-rewards ul{margin:4px 0 7px;padding-left:20px;line-height:1.5}
-.m81345-shop-dialog-status{padding:8px 10px;background:#e5f8ff;border:1px solid #77c6e2;border-radius:4px;flex-shrink:0;color:#064a72}
-.m81345-shop-dialog-footer{display:flex;justify-content:flex-end;gap:12px}
+
+/* ZingMe Multi-Buy Confirmation Modal */
+.m81345-shop-confirm{color:#fff;font:13px Tahoma,Arial,sans-serif}
+.m81345-shop-dialog-body{display:flex;flex-direction:column;gap:9px;box-sizing:border-box;overflow-y:auto;padding:4px 6px;scrollbar-color:#54b7df #0b5a85}
+.m81345-shop-dialog-body h2{font:bold 17px/22px Tahoma,Arial,sans-serif;margin:0;color:#fff7b2;text-shadow:0 1px 2px #053959}
+.m81345-shop-dialog-body .m8-note{margin:0;line-height:1.45;font-size:12px;color:#e4f7ff}
+.m81345-shop-hero-zing{display:flex;gap:12px;align-items:center;padding:8px 12px;background:linear-gradient(180deg,#086da0,#05507a);border:1px solid #7ad8f7;border-radius:8px;box-shadow:inset 0 1px rgba(255,255,255,.2);flex-shrink:0}
+.m81345-shop-hero-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.m81345-shop-hero-desc{margin:0;font:12px/17px Tahoma,Arial,sans-serif;color:#d2f1ff}
+.m81345-zing-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;background:rgba(5,66,102,.72);border:1px solid rgba(124,216,249,.45);border-radius:6px;flex-shrink:0}
+.m81345-zing-label{font:bold 13px Tahoma,sans-serif;color:#d8f3ff;white-space:nowrap}
+.m81345-zing-coins{display:flex;gap:8px;flex-wrap:wrap}
+.m81345-zing-coin-btn{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:16px;border:1px solid #75caea;background:#0a5b88;color:#e5f7ff;font:bold 12px Tahoma,sans-serif;cursor:pointer}
+.m81345-zing-coin-btn img{width:20px!important;height:20px!important}
+.m81345-zing-coin-btn.is-active{background:linear-gradient(180deg,#ffe074,#f39c19);border-color:#fff5b8;color:#4a2200;text-shadow:0 1px rgba(255,255,255,.55);box-shadow:0 0 8px rgba(255,216,92,.45)}
+.m81345-zing-stepper{display:flex;align-items:center;gap:5px}
+.m81345-step-btn,.m81345-step-max{height:28px;min-width:28px;padding:0 8px;border-radius:4px;border:1px solid #86dcfa;background:linear-gradient(180deg,#1f91c7,#0c6291);color:#fff;font:bold 14px Tahoma,sans-serif;cursor:pointer}
+.m81345-step-max{font-size:11px}
+.m81345-step-btn:disabled,.m81345-step-max:disabled{opacity:.45;cursor:default}
+.m81345-step-input{width:64px!important;height:28px!important;text-align:center;font:bold 14px Tahoma,sans-serif!important;background:#043957!important;color:#fff9b0!important;border:1px solid #7ad7f6!important;border-radius:4px!important}
+.m81345-zing-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0}
+.m81345-zing-sum-item{display:flex;align-items:center;gap:5px;padding:6px 10px;border-radius:6px;background:rgba(4,54,84,.82);border:1px solid rgba(122,212,245,.4);font-size:12px;color:#caefff}
+.m81345-zing-sum-item img{width:20px!important;height:20px!important;flex:none}
+.m81345-zing-sum-item strong{margin-left:auto;color:#ffef8a;font-size:13px}
+.m81345-zing-sum-item.is-short strong{color:#ff8b80}
+.m81345-shop-dialog-details{overflow:auto;min-height:36px;max-height:112px;padding:7px 11px;background:rgba(4,56,88,.76);border:1px solid #6ec7e8;border-radius:6px;color:#e6f8ff;scrollbar-color:#54b7df #07476d}
+.m81345-shop-rewards strong{display:block;margin:3px 0;color:#ffe988;font-size:12px}.m81345-shop-rewards ul{margin:3px 0 6px;padding-left:18px;line-height:1.45;font-size:12px}
+.m81345-shop-dialog-status{padding:7px 10px;background:rgba(6,84,126,.92);border:1px solid #8be0ff;border-radius:6px;flex-shrink:0;color:#fff7b8;font-weight:bold;text-align:center}
+.m81345-zing-done{padding:24px 12px;text-align:center}
+.m81345-shop-dialog-footer{display:flex;justify-content:center;gap:18px;align-items:center}
 .m81345-shop-dialog-footer>.m84-native-button{position:relative!important;left:auto!important;top:auto!important;flex-shrink:0}
-.m81345-shop-dialog-footer .m84-button-label{font-size:13px!important}
-.m81345-shop-dialog-body .error{color:#a63f13!important}
+.m81345-shop-dialog-footer .m84-button-label{font:bold 14px Tahoma,sans-serif!important;text-shadow:0 1px 2px rgba(0,40,70,.85)}
+.m81345-shop-dialog-body .error{color:#ffcf96!important}

@@ -23,7 +23,7 @@ const PACKET_TYPES = new Set(['tick', 'sceneEntered', 'sceneSelf', 'sceneOthers'
   'tankAttr', 'sceneStats', 'killInfo', 'skillCooldown', 'skillChanged', 'buffTime',
   'skillStopped', 'campScore', 'battleEnd', 'bulletOrbit', 'objectThrow', 'skillDest',
   'battleExp', 'battleLevel', 'autoBulletRequest', 'hpChange', 'portalStates', 'systemError','occupyState','occupyAddScore',
-  'roundScore','roundStart','roundResult','roundAlive']);
+  'roundScore','roundStart','roundResult','roundAlive','battleSignal']);
 
 function requireTime(now) {
   if (!Number.isFinite(now)) throw new TypeError('A finite monotonic time is required');
@@ -50,7 +50,7 @@ export function createCombatState(scene, accountId, now) {
     characters: (scene.characters ?? []).map(normalizeCharacter),
     actors: {}, objects: {}, actorOrder: [], objectOrder: [],
     objectsReady: false, accountObjects: {}, projectiles: {}, effects: [],
-    portals: {}, flags:{}, mapNotice: null, deathRound:null,
+    portals: {}, flags:{}, mapNotice: null, deathRound:null, signals: [], signalSequence: 0,
     effectSequence: 0, skills: {}, respawns: {}, stats: {}, scores: {camp1: null, camp2: null},
     result: null, finishedAt: null, startedAt: scene.startedAt ?? null,
     selfSpeed: null, selfFireRate: null, fireReadyAt: null, selfSnapshotReceived: false,
@@ -713,7 +713,7 @@ export function applyCombatPacket(state, packet, now) {
   state.eventCounts[packet.type] = (state.eventCounts[packet.type] ?? 0) + 1;
   if (state.result && ['sceneUpdate', 'sceneStop', 'sceneSelf', 'sceneOthers', 'sceneAdd',
     'sceneObjectAdd', 'bulletOrbit', 'objectThrow', 'portalStates', 'occupyState', 'occupyAddScore',
-    'campScore', 'systemError','roundScore','roundStart','roundResult','roundAlive'].includes(packet.type)) {
+    'campScore', 'systemError','roundScore','roundStart','roundResult','roundAlive','battleSignal'].includes(packet.type)) {
     state.diagnostics.discardedAfterFinish += 1; return true;
   }
   switch (packet.type) {
@@ -939,6 +939,24 @@ export function applyCombatPacket(state, packet, now) {
       if([30,40].includes(Number(state.mapId))&&packet.params[0].startsWith('Hòa vòng —'))
         state.deathRound={...(state.deathRound||{}),phase:'draw',winner:0,resultAt:now};
       break;
+    case 'battleSignal': {
+      const kind = ({1: 'atk', 2: 'bak', 3: 'mst'})[packet.kindCode] || 'atk';
+      const char = state.characters.find(c => c.accountId === packet.accountId);
+      const signal = {
+        id: ++state.signalSequence,
+        accountId: packet.accountId,
+        senderName: packet.senderName || char?.name || '',
+        kind,
+        kindCode: packet.kindCode,
+        x: packet.x,
+        y: packet.y,
+        receivedAt: now,
+        expiresAt: now + 4200,
+      };
+      state.signals = [...(state.signals || []).filter(item => now < item.expiresAt).slice(-7), signal];
+      pushEffect(state, 'battleSignal', now, {signal});
+      break;
+    }
     case 'battleEnd': {
       state.result = packetData(packet); state.finishedAt = now;
       for (const actor of [...Object.values(state.actors), ...Object.values(state.objects)]) {

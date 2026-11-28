@@ -8,9 +8,11 @@ import {encodePrimaryTank,encodeStrengthenTank,encodeAdvanceTank,encodeEquipSkin
   encodeUseCosmetic,encodePlayerSettingFlags,encodePlayerOptions} from './m8_meta_protocol.js';
 import {encodePurchase,encodeGuildAction} from './m8_account_protocol.js';
 import {encodeJoinRoom,encodeRoomOp,encodeStartMatch} from './room_protocol.js';
+import {encodeLoadProgress} from './scene_protocol.js';
 import {encodeCrystalAssign} from './m8_crystal_protocol.js';
 import {isBattleMap as isPKMap,isBattleMode as isPKMode} from './m810_modes.js';
 import {NormalShopTransactions,createNormalShopState} from './m81345_shop_transactions.js';
+import {liveChat} from './m8_live_chat.js';
 
 const outside = ['lobby','room'];
 const tip = packet => packet.params?.join('\n') || `Server từ chối yêu cầu (${packet.errorId}).`;
@@ -42,9 +44,41 @@ export class M8Connection extends M4Connection {
         const next=updateLocalLoad(this.state.flow,token,values);
         if(next!==this.state.flow){this.state.flow=next;this.update();}
       };
+      const sendProgressStep = pct => {
+        if (generation !== this.generation || scene !== this.state.play.scene || !this.gate) return;
+        const cur = this.state.flow?.nativeLoads?.[accountId]?.loaded ?? 0;
+        if (pct > cur && pct < 100) {
+          try {
+            this.gate.send(encodeLoadProgress(scene.sceneId, accountId, Math.max(1, this.state.latencyMs || 10), pct));
+          } catch {}
+        }
+      };
+      const smoothBrowser = typeof window !== 'undefined' && typeof requestAnimationFrame === 'function' && !window.__BB_FAST_LOAD__;
+      const startedAt = smoothBrowser ? performance.now() : 0;
+      const waitMs = ms => new Promise(r => setTimeout(r, ms));
       try {
-        const prepared=await prepareScene(scene,accountId,progress);
+        if (smoothBrowser) sendProgressStep(18);
+        const prepared=await prepareScene(scene,accountId,values=>{
+          progress(values);
+          if (smoothBrowser && values?.total > 0 && Number.isFinite(values.completed)) {
+            const ratio = Math.min(1, values.completed / Math.max(1, values.total));
+            sendProgressStep(Math.min(86, 22 + Math.round(ratio * 62)));
+          }
+        });
+        if (smoothBrowser && generation === this.generation && scene === this.state.play.scene) {
+          const steps = [46, 74, 92];
+          for (const step of steps) {
+            if (generation !== this.generation || scene !== this.state.play.scene) break;
+            sendProgressStep(step);
+            const elapsed = performance.now() - startedAt;
+            if (elapsed < 1550) await waitMs(Math.min(310, Math.max(120, (1550 - elapsed) / 3)));
+          }
+        }
         progress({stage:'waiting-server',completed:null,total:null});
+        if (smoothBrowser && generation === this.generation && scene === this.state.play.scene) {
+          const rem = 1750 - (performance.now() - startedAt);
+          if (rem > 40) await waitMs(Math.min(420, rem));
+        }
         return prepared;
       } catch(error) {progress({stage:'error',error:error.message});throw error;}
     };
@@ -70,7 +104,22 @@ export class M8Connection extends M4Connection {
   snapshot() {return this.withOutside(super.snapshot());}
   async connect(credentials=null,automatic=false){
     const expected=this.generation+1,ok=await super.connect(credentials,automatic);
-    if(ok&&this.generation===expected&&this.state.phase==='ready')this.restoreShopPending();
+    if(ok&&this.generation===expected&&this.state.phase==='ready'){
+      this.restoreShopPending();
+      globalThis.fetch?.('/health',{cache:'no-store'})
+        .then(res=>(res?.ok?res.json():null))
+        .then(data=>{
+          if(this.generation!==expected)return;
+          liveChat.bindTransport({
+            supported:Boolean(data?.ws_chat),
+            sendFrame:frame=>{
+              if(this.chat?.socket?.readyState===1){this.chat.send(frame);return true;}
+              return false;
+            },
+          });
+        })
+        .catch(()=>{});
+    }
     return ok;
   }
   restoreShopPending(){return this.normalShopTransactions.restore();}
@@ -79,6 +128,10 @@ export class M8Connection extends M4Connection {
   reconcileShop(){return this.normalShopTransactions.reconcile();}
   receive(packet,role,generation) {
     if(generation!==this.generation)return;
+    if(role==='CHAT'&&packet.type==='liveChatPush'){
+      liveChat.receivePush(packet.message);
+      return;
+    }
     if(role==='GATE') {
       this.state.meta=applyMetaPacket(this.state.meta,packet);
       this.state.crystals=applyCrystalPacket(this.state.crystals,packet);

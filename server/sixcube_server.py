@@ -1744,6 +1744,22 @@ def _client_handler(conn: socket.socket, addr) -> None:
                             send_actions(packets)
                             continue  # Already committed before the combat reply.
 
+                    elif mid == 60010:
+                        battle = session_state["battle"]
+                        actions = battle.get("actions") if battle and battle.get("entered") else None
+                        if actions and len(payload) == 9 and not (actions.pk or {}).get("finished", False):
+                            scene_id, kind, sx, sy = struct.unpack("<IBhh", payload)
+                            now_mono = time.monotonic()
+                            if (scene_id == battle["scene_id"] and kind in (1, 2, 3)
+                                    and now_mono - getattr(actions, "_last_signal_at", -10.0) >= 1.8):
+                                actions._last_signal_at = now_mono
+                                sx = max(0, min(int(actions.geometry.width), sx))
+                                sy = max(0, min(int(actions.geometry.height), sy))
+                                sname = str(session_state.get("name") or "").encode("utf-8")[:64]
+                                sbody = struct.pack("<IIBhhH", scene_id, int(session_state["char_id"]), kind, sx, sy, len(sname)) + sname
+                                conn.sendall(_frame(60011, sbody))
+                            continue
+
                     elif mid in (509, 512, 613):
                         # Original RequestExitBattle / RequestSurrenderVotation.
                         # Recorded settings button: C512, scene u32 + padding.
@@ -1895,7 +1911,7 @@ def _serve(bind="0.0.0.0", ready=None) -> None:
     except OSError as exc:
         log.exception("[sixcube] bind :%s failed", LISTEN_PORT)
         return
-    sock.listen(32)
+    sock.listen(256)
     if ready is not None:
         ready.set()
     log.info(f"[sixcube] listening :{LISTEN_PORT} (AUTH/GATE/CHAT ready)")

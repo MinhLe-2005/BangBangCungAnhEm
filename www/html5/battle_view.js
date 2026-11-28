@@ -36,6 +36,8 @@ import {isPveMap} from './m81314_protocol.js';
 import {isWorldBossScene,WORLD_BOSS_MAP} from './m81330_protocol.js';
 import {drawWorldBossHud} from './m81330_worldboss_hud.js';
 import {nativeSequenceAdditive} from './m81332_visual_fixes.js';
+import {drawBattleSignals, SIGNAL_DEFS, playSignalBeep} from './m7_battle_panels.js';
+import {liveChat} from './m8_live_chat.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -109,6 +111,24 @@ export class BattleView {
     this.nativeBodies = new Map(); this.skillNames = null;
     this.companionClocks=new Map();
     this.pveBossHud=new PveBossHud();
+    this.signalChatMessages = []; this.outsideUI = null;
+    liveChat.subscribe((_, added) => {
+      if (!this.client.combat || !added?.length) return;
+      const now = performance.now();
+      for (const msg of added) {
+        if (msg.scope !== 'battle') continue;
+        this.signalChatMessages.push({
+          id: `chat-${msg.id}`,
+          at: now,
+          sender: msg.system ? 'Hệ thống' : `[Đội] ${msg.sender}`,
+          text: msg.text,
+          color: msg.system ? '#ffd86b' : (msg.vipLevel > 0 ? '#ffe066' : '#7be8ff'),
+        });
+      }
+      if (this.signalChatMessages.length > 8) {
+        this.signalChatMessages.splice(0, this.signalChatMessages.length - 8);
+      }
+    });
     this.nativeStatuses = new Map(); this.nativeSpeedTrails = new Map(); this.nativeCannons = new Map();
     this.spectator = new SpectatorCamera();
     this.teamHud = new BattleTeamHud($('battle-team-roster'), accountId => {
@@ -117,6 +137,11 @@ export class BattleView {
     });
     this.input = new BattleInput({canvas: this.canvas, client,
       worldPoint: (x, y) => this.worldPoint(x, y), getGeometry: () => this.geometry,
+      onToggleScoreboard: () => this.roboHud.toggleScoreboard(),
+      onHoldScoreboard: held => this.roboHud.setHoldScoreboard(held),
+      onToggleTankAttr: () => this.roboHud.toggleTankAttr(),
+      onSignal: kind => this.triggerSignal(kind),
+      onClosePanels: () => this.roboHud.closePanels(),
       onMessage: text => this.message(text)});
     this.postmatch = new M86Postmatch({host: $('battle-stage'), client,
       releaseInput: () => this.input.releaseAll(),
@@ -132,6 +157,8 @@ export class BattleView {
       castAvailability: (slot, now) => this.input.castAvailability(slot, now),
       onPortraitHover: accountId => this.input.hoverPortrait(accountId),
       portraitCopyAvailability: (accountId, now) => this.input.portraitCopyAvailability(accountId, now),
+      onSignal: kind => this.triggerSignal(kind),
+      onChat: ({text}) => { liveChat.send('battle', text); },
       onExit: () => this.run(async () => { this.input.releaseAll(); await client.leaveRoom(); }),
       onSettings: () => {
         if(this.onOpenSettings){this.input.releaseAll('settings');this.onOpenSettings();return;}
@@ -213,6 +240,28 @@ export class BattleView {
 
   message(text) { $('battle-input-message').textContent = text; this.messageAt = performance.now(); }
 
+  setUI(ui) {
+    this.outsideUI = ui;
+    if (ui?.assets?.garage) this.roboHud.setGarageCatalog(ui.assets.garage);
+  }
+
+  triggerSignal(kind, now = performance.now()) {
+    const state = this.client.combat;
+    if (!state || state.result || !this.geometry) return false;
+    const self = state.actors?.[String(state.selfObjectId)];
+    const followed = state.actors?.[String(this.spectator.snapshot().followObjectId)] || self;
+    const fallbackPos = followed ? visualPosition(followed, now) : {x: this.geometry.width / 2, y: this.geometry.height / 2};
+    const target = this.input.aim || this.input.lastMapAim || fallbackPos;
+    const x = clamp(Math.round(target.x), 0, this.geometry.width);
+    const y = clamp(Math.round(target.y), 0, this.geometry.height);
+    const res = this.client.sendSignal(kind, x, y, now);
+    if (!res.ok && res.reason === 'cooldown') {
+      this.message(`Tín hiệu đang hồi (${(res.remainingMs / 1000).toFixed(1)}s).`);
+      return false;
+    }
+    return res.ok;
+  }
+
   update(state) {
     const render = state.play.render, inScene = ['loading', 'scene'].includes(state.play.phase);
     $('battle-panel').hidden = !inScene || (!render?.supported && render?.phase !== 'loading');
@@ -241,7 +290,7 @@ export class BattleView {
       this.spectator.reset(); this.teamHud.clear();
       this.positions.clear(); this.buffFirstSeen.clear(); this.bodyTimelines.clear();
       this.nativeBodies.clear(); this.companionClocks.clear(); this.skillNames?.reset();
-      this.pveBossHud.reset();
+      this.pveBossHud.reset(); this.signalChatMessages = [];
       this.nativeStatuses.clear(); this.nativeSpeedTrails.clear(); this.nativeCannons.clear();
       this.lastFrameAt = null;
       this.effects.reset(); this.sceneItems.reset();
@@ -314,7 +363,7 @@ export class BattleView {
       this.combatSeen = state; this.effects.reset(); this.sceneItems.reset();
       this.positions.clear(); this.buffFirstSeen.clear(); this.bodyTimelines.clear();
       this.nativeBodies.clear(); this.companionClocks.clear(); this.skillNames?.reset();
-      this.pveBossHud.reset();
+      this.pveBossHud.reset(); this.signalChatMessages = [];
       this.nativeStatuses.clear(); this.nativeSpeedTrails.clear(); this.nativeCannons.clear();
       this.error = null; this.resultSeen = null; this.animationStart = now;
       this.postmatch.reset(); this.resultViewport = null;
@@ -361,6 +410,20 @@ export class BattleView {
       }
       this.input.tick(now);
       const events = takeCombatEffects(state);
+      for (const ev of events) {
+        if (ev.kind === 'battleSignal' && ev.signal) {
+          const def = SIGNAL_DEFS[ev.signal.kind] || SIGNAL_DEFS.atk;
+          const who = ev.signal.senderName || 'Đồng đội';
+          this.signalChatMessages.push({
+            name: `[${def.shortLabel}] ${who}:`,
+            text: def.chatVerb,
+            color: def.color,
+            at: now,
+          });
+          if (this.signalChatMessages.length > 6) this.signalChatMessages.shift();
+          playSignalBeep(this.roboSoundWanted && this.audio.enabled !== false);
+        }
+      }
       this.pveBossHud.consume(events, state, this.prepared.catalog);
       if (this.roboActive) this.roboWorld.consume(events);
       this.skillNames?.consume(events, state);
@@ -441,6 +504,7 @@ export class BattleView {
       }
       this.syncEngineSounds(actors, state, now);
       this.drawOverlays(actors, state, now);
+      drawBattleSignals(this, state, now);
       this.pveBossHud.draw(this, state);
       drawWorldBossHud(this,state,now);
       if (this.roboActive) this.store.beginRoboHudFrame();
@@ -1149,9 +1213,13 @@ export class BattleView {
       const room=this.client.state.play.room,practice=Number(state.mapId)===7&&isPracticeRoom(room);
       const remaining = clock && state.startedAt != null ? Math.max(0,
         ([30,40].includes(Number(state.mapId))?150:Number(this.prepared.map.raw.iTime)) - (Number(clock) / 1000 - state.startedAt)) : null;
+      if (this.outsideUI?.assets?.garage) this.roboHud.setGarageCatalog(this.outsideUI.assets.garage);
+      const signalCooldownMs = Math.max(0, 2000 - (now - (this.client.lastSignalAt ?? -Infinity)));
+      const activeChat = this.signalChatMessages.filter(item => now - item.at < 14000);
       this.roboHud.update({state, catalog: this.prepared.catalog, hudCatalog: this.prepared.roboHudCatalog,
         now, selectedSlot:input.selectedSlot, keyBindings:this.input.inputOptions?.mapping, connected: this.client.state.phase === 'ready', spectator: this.spectator.snapshot(),
         killFeed: this.effects.feed, pingMs: this.client.state.latencyMs,
+        chatMessages: activeChat, signalCooldownMs, metaState: this.client.state,
         practiceMode: practice, remainingSeconds: practice?null:['result','draw'].includes(state.deathRound?.phase)?0:remaining, serverTimeMs:clock, targetScore: practice?null:Number(this.prepared.map.raw.iWinParam),
         mapTitle: pkMapName(state.mapId,room), objectiveText: pkObjectiveText(state.mapId,room),
         message: this.messageAt != null && now - this.messageAt < 2500 ? $('battle-input-message').textContent
