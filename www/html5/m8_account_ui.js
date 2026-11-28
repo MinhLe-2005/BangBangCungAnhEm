@@ -15,7 +15,7 @@ import {renderNativeGuild} from './m81_guild_view.js';
 import {createNativePanel} from './m81_native_panel.js';
 import {createCommonAsk} from './m82_common_ask.js';
 import {M81332EconomyDialog,economyProtection,economyReceiptText} from './m81332_economy_ui.js';
-import {validateNormalShopCatalog,normalShopType,normalShopOffer,normalShopIcon,appendNormalShopBoxAction,
+import {validateNormalShopCatalog,normalShopType,normalShopOffer,normalShopIcon,normalShopBox,canUseNormalShop,openNormalShopBox,
   renderNormalShopConfirmation,renderNormalShopRecovery} from './m81345_shop_ui.js';
 /* Outside-battle account screens. Mutations use native requests or the explicit
  * M32 economy-v1 extension for quantity/UUID-safe sales;
@@ -276,7 +276,7 @@ export class M8AccountUI {
     const page=view.slots,selected=page.find(row=>row?.uuid===this.selectedUuid)||page.find(Boolean)||null;this.selectedUuid=selected?.uuid||null;
     const grid=element('div',null,'m8-account-bag-grid');
     for(let i=0;i<45;i++){
-      const item=page[i],button=this.button('',()=>{this.selectedUuid=item.uuid;this.inventoryDetails=true;this.render();},{disabled:!item,className:'m8-account-bag-slot'+(item?.uuid===selected?.uuid?' is-selected':''),testId:item?`bag-item-${item.templateId}`:''});
+      const item=page[i],button=this.button('',()=>{const same=this.inventoryDetails&&this.selectedUuid===item.uuid;this.selectedUuid=item.uuid;this.inventoryDetails=!same;this.render();},{disabled:!item,className:'m8-account-bag-slot'+(item?.uuid===selected?.uuid?' is-selected':''),testId:item?`bag-item-${item.templateId}`:''});
       button.dataset.slotNo=String(this.page*45+i);
       const background=this.ui('account.itemGrid');if(background)button.style.backgroundImage=`url("${background.url}")`;
       if(item){const definition=this.itemDefinition(item),cosmetic=this.cosmetic(item.templateId);const icon=cosmetic?this.cosmeticIcon(cosmetic):this.assets?.get?.(definition.icon);
@@ -287,31 +287,50 @@ export class M8AccountUI {
         if(item.extFlag&32)button.append(element('span','✓','m8-account-equipped'));
       }grid.append(button);
     }left.append(grid,this.nativePager('bag',pageCount,left));layout.append(left);
-    const detail=element('aside',null,'m8-account-detail');
-    if(selected){const definition=this.itemDefinition(selected),cosmetic=this.cosmetic(selected.templateId);const title=nativeText(cosmetic?.name||definition.name||'Vật phẩm');
-      detail.append(element('h3',title));const icon=cosmetic?this.cosmeticIcon(cosmetic):this.assets?.get?.(definition.icon);
-      if(icon)detail.append(this.image(icon,title,'m8-account-item-preview'));
-      else {const shopIcon=normalShopIcon(normalShopOffer(this,selected.templateId)?.icon,title,'m8-account-item-preview',125,130);if(shopIcon)detail.append(shopIcon);}
-      detail.append(note(nativeText(cosmetic?.description||definition.description||'')),note(`Số lượng: ${numberText(selected.count)}`));
-      appendNormalShopBoxAction(this,detail,selected,this.bag);
-      if(this.bag===2&&selected.templateId===2600002){
+    const detail=element('aside',null,'m8-account-detail m8-bb-bag-popover');
+    if(selected){
+      const definition=this.itemDefinition(selected),cosmetic=this.cosmetic(selected.templateId);
+      const title=nativeText(cosmetic?.name||definition.name||'Vật phẩm');
+      const box=normalShopBox(this,selected.templateId);
+      const protectedItem=selected.lifeTime!==0||!Number.isInteger(selected.extFlag)||(selected.extFlag&~17)!==0;
+      const canUseBox=Boolean(box&&canUseNormalShop(this)&&!protectedItem);
+      const canUseCosmetic=Boolean(cosmetic&&!cosmeticPurchaseState(this.snapshot.meta,cosmetic).equipped&&selected.lifeTime===0&&this.canMutate());
+      const isRename=this.bag===2&&selected.templateId===2600002;
+      if(isRename){
+        detail.append(element('h3',title));
         const input=this.input('renameCharacter','',{maxLength:12,placeholder:'Tên mới (1–12 ký tự)'});
         input.setAttribute('aria-label','Tên nhân vật mới');input.dataset.testid='rename-character-name';
-        detail.append(input,this.button('Đổi tên',()=>{
+        detail.append(input,this.button('Xài (Đổi tên)',()=>{
           const name=String(this.fields.renameCharacter||'').normalize('NFC').trim();
           if(!name)return;
+          this.inventoryDetails=false;
           this.confirm('Đổi tên nhân vật',`Đổi thành “${name}” bằng 1 Thẻ Đổi Tên.`,async()=>{
             await this.client.renameCharacter(name);delete this.cache.profile;delete this.cache.leaderboard;
             this.fields.renameCharacter='';
           },{success:'Đã đổi tên nhân vật.',button:'Đổi tên'});
-        },{disabled:!this.canMutate(),testId:'rename-character'}));
+        },{disabled:!this.canMutate(),className:'m8-bb-bag-pop-btn',testId:'rename-character'}));
+      }else{
+        const useAction=()=>{
+          if(box){this.inventoryDetails=false;openNormalShopBox(this,selected,this.bag);return;}
+          if(cosmetic){this.inventoryDetails=false;this.perform(()=>this.client.useCosmetic(this.bag,selected.slotNo),'Đã thay đổi diện mạo.');}
+        };
+        const canUse=box?canUseBox:canUseCosmetic;
+        const useReason=box?(protectedItem?'Vật phẩm đang khóa hoặc có thời hạn.':!canUseNormalShop(this)?'Về sảnh để mở hộp quà.':`Dùng ${title}`):cosmetic?`Sử dụng ${title}`:'Vật phẩm này dùng khi nâng cấp hoặc tự kích hoạt';
+        detail.append(this.button('Xài',useAction,{
+          className:'m8-bb-bag-pop-btn',
+          disabled:!canUse,
+          testId:box?'inventory-open-box':'inventory-use-item',
+          title:useReason,
+        }));
       }
-      if(cosmetic){const current=cosmeticPurchaseState(this.snapshot.meta,cosmetic);
-        detail.append(this.button(current.equipped?'Đang dùng':'Sử dụng',()=>this.perform(()=>this.client.useCosmetic(this.bag,selected.slotNo),'Đã thay đổi diện mạo.'),
-          {disabled:current.equipped||selected.lifeTime!==0||!this.canMutate(),testId:'inventory-equip'}));
-        if(this.bag===7&&this.snapshot.meta?.character?.decorateId)detail.append(this.button('Bỏ phông nền',()=>this.perform(()=>this.client.useCosmetic(7,-1),'Đã bỏ phông nền.'),{disabled:!this.canMutate(),testId:'inventory-unequip-background'}));
-      }
-    }else detail.append(note('Ngăn này đang trống.'));
+      const sale=this.saleState();
+      detail.append(this.button('Bán',()=>{this.inventoryDetails=false;this.sellSelected();},{
+        className:'m8-bb-bag-pop-btn',
+        disabled:!sale.enabled,
+        testId:'inventory-quick-sell',
+        title:sale.reason||'Bán vật phẩm',
+      }));
+    }else detail.hidden=true;
     renderNormalShopRecovery(this,detail);
     placeInventoryDetails(this,detail,selected,page);layout.append(detail);body.append(layout);
   }

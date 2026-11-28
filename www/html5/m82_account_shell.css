@@ -20,9 +20,9 @@
 .m82-bag-character-info>div>span{width:75px;flex-shrink:0}
 .m82-bag-character-info>div>strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;background:#08476c;border:1px solid #4f9bbd;padding:3px 5px}
 .m82-bag-wallet{display:flex;align-items:center;gap:20px;font-size:12px;font-weight:bold;color:#123d5c}
-.m82-native-inventory .m8-account-detail{z-index:10;box-sizing:border-box;min-height:0;padding:14px 12px 10px;overflow:auto;background:#083c59f5;border:2px solid #9dd9ed;border-radius:6px;box-shadow:0 3px 12px #00223a88}
+.m82-native-inventory .m8-account-detail.m8-bb-bag-popover{z-index:16;box-sizing:border-box;min-height:0;padding:4px!important;overflow:visible;background:rgba(240,248,255,.95);border:2px solid #fff;border-radius:8px;box-shadow:0 4px 14px rgba(0,24,54,.45);display:flex;flex-direction:column;gap:4px}
 .m82-native-inventory .m8-account-detail[hidden]{display:none}
-.m82-native-inventory .m8-account-detail h3{font-size:13px;margin-right:22px}
+.m82-native-inventory .m8-account-detail h3{font-size:12px;margin:0 0 2px;color:#083d66}
 .m82-native-inventory .m8-account-detail .m8-account-item-preview{height:65px;max-width:90px;margin:2px auto}
 .m8-account .m82-bag-detail-close{position:absolute;right:5px;top:5px;width:24px;height:24px;min-height:24px;padding:0;margin:0}
 .m82-native-inventory .m8-account-detail .m8-note{font-size:11px;margin:4px 0}

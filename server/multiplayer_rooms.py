@@ -33,7 +33,8 @@ _CODE = re.compile(r'^[0-9]{6}$')
 _FIELDS = {
     'status': set(), 'subscribe': set(), 'online': set(), 'create': set(),
     'join': {'code', 'camp', 'password'}, 'leave': set(), 'ready': {'ready'},
-    'team': {'camp', 'account_id', 'revision'},
+    'team': {'camp', 'account_id', 'revision', 'slot'},
+    'set_map': {'map_id', 'mode', 'revision'},
     'kick': {'slot', 'expected_account_id', 'revision'},
     'remove_bot': {'slot', 'expected_account_id', 'revision'},
     'add_bot': {'camp', 'level', 'revision'},
@@ -81,6 +82,8 @@ def validate_request(value):
         raise ValueError('Invalid rooms-v1 envelope or fields')
     if 'camp' in value and not _integer(value['camp'], 1, 2):
         raise ValueError('Camp must be 1 or 2')
+    if 'slot' in value and not _integer(value['slot'], 0, 9):
+        raise ValueError('Invalid room slot')
     if 'account_id' in value and not _integer(value['account_id'], 1):
         raise ValueError('Invalid account ID')
     if 'revision' in value and not _integer(value['revision'], 1):
@@ -93,8 +96,10 @@ def validate_request(value):
         raise ValueError('Readiness must be boolean')
     if action in ('team', 'add_bot', 'bot_policy') and 'camp' not in value:
         raise ValueError('Camp is required')
-    if action in ('team', 'kick', 'remove_bot', 'add_bot', 'bot_policy') and 'revision' not in value:
+    if action in ('team', 'set_map', 'kick', 'remove_bot', 'add_bot', 'bot_policy') and 'revision' not in value:
         raise ValueError('Room revision is required')
+    if action == 'set_map' and (not _integer(value.get('map_id'), 1, 0xffffffff) or not _integer(value.get('mode'), 1, 255)):
+        raise ValueError('Invalid map or mode')
     if action in ('kick', 'remove_bot') and (not _integer(value.get('slot'), 0, 9)
                                            or not _integer(value.get('expected_account_id'), 1)):
         raise ValueError('Slot and expected occupant are required')
@@ -560,16 +565,26 @@ class RoomHub:
                 self._owner(profile, room)
             seat = next((s for s in self._human_seats(room) if s['account_id'] == target), None)
             _need(seat is not None, 'member_missing', 'Người chơi không còn trong phòng.')
-            if seat['camp'] == request['camp']:
-                return
-            slot = self._join_slot(room, request['camp'])
+            if 'slot' in request:
+                slot = request['slot']
+                _need((1 if slot < 5 else 2) == request['camp'], 'invalid_camp', 'Vị trí không khớp phe đã chọn.')
+                _need(room['seats'][slot] is None, 'slot_occupied', 'Vị trí này đã có người.')
+            else:
+                if seat['camp'] == request['camp']:
+                    return
+                slot = self._join_slot(room, request['camp'])
             room['seats'][seat['slot']] = None
-            seat.update(slot=slot, camp=request['camp'])
+            seat.update(slot=slot, camp=1 if slot < 5 else 2)
             room['seats'][slot] = seat
             self._changed(room, 'team', target, reset_ready=True)
             return
         self._owner(profile, room)
-        if action in ('kick', 'remove_bot'):
+        if action == 'set_map':
+            _need(not room['ranked'] and not room.get('auto_matched'), 'map_locked',
+                  'Chỉ chủ phòng Đấu tự do mới được đổi bản đồ.')
+            room['config'].update(map_id=request['map_id'], mode=request['mode'])
+            self._changed(room, 'map_changed', profile, reset_ready=True)
+        elif action in ('kick', 'remove_bot'):
             slot = request['slot']
             seat = room['seats'][slot]
             _need(seat is not None and seat['account_id'] == request['expected_account_id'],
@@ -1135,7 +1150,7 @@ class RoomHub:
                     self.create(profile_id, generation, config, bots or ())
                 elif action == 'join':
                     self.join(profile_id, generation, request['code'], request.get('camp'), request.get('password', ''))
-                elif action in ('leave', 'ready', 'team', 'kick', 'remove_bot', 'add_bot', 'bot_policy'):
+                elif action in ('leave', 'ready', 'team', 'set_map', 'kick', 'remove_bot', 'add_bot', 'bot_policy'):
                     self._room_action(profile_id, request, bot=bot)
                 elif action == 'invite':
                     self._invite(profile_id, request)

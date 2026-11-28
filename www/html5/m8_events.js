@@ -353,25 +353,119 @@ export function openEventsDialog(ui, initialTab = 'checkin') {
     body.append(wrap);
   };
 
+  let selectedQuestId = null;
+  let questGroup = 'main';
   const renderQuests = ev => {
-    const grid = element('div', null, 'm8-events-card-grid');
-    for (const q of ev.quests || []) {
-      const card = element('div', null, 'm8-events-card');
-      const info = element('div', null, 'm8-events-card-info');
-      info.append(
-        element('strong', q.title),
-        element('span', REWARDS_LINE(q.rewards)),
-        element('small', `Tiến độ: ${q.progress}/${q.target}`),
-      );
-      const btn = actionButton(q.claimed ? 'Đã nhận' : q.done ? 'NHẬN THƯỞNG' : 'Chưa xong',
-        () => runAction('quest_claim', {quest_id: q.id}), {
-          className: 'm8-events-claim-btn',
-          disabled: busy || q.claimed || !q.done,
-        });
-      card.append(info, btn);
-      grid.append(card);
+    const quests = ev?.quests || [];
+    const readyCount = quests.filter(q => q.done && !q.claimed).length;
+    if (!selectedQuestId || !quests.some(q => q.id === selectedQuestId)) {
+      selectedQuestId = (quests.find(q => q.done && !q.claimed) || quests[0])?.id || null;
     }
-    body.append(grid);
+    const split = element('div', null, 'm8-quests-split');
+    const navCol = element('div', null, 'm8-quests-nav');
+
+    const accMain = actionButton(`Nhiệm vụ chính (Được nhận: ${readyCount})`, () => { questGroup = 'main'; render(); }, {
+      className: `m8-quest-acc${questGroup === 'main' ? ' is-open' : ''}`,
+    });
+    navCol.append(accMain);
+
+    const list = element('div', null, 'm8-quest-list');
+    for (const q of quests) {
+      const active = q.id === selectedQuestId;
+      const rowBtn = actionButton('', () => { selectedQuestId = q.id; render(); }, {
+        className: `m8-quest-item${active ? ' is-selected' : ''}`,
+        testId: `quest-item-${q.id}`,
+      });
+      rowBtn.append(element('span', q.title, 'm8-quest-item-title'));
+      if (q.done && !q.claimed) rowBtn.append(element('span', 'XONG', 'm8-quest-stamp is-done'));
+      else if (q.claimed) rowBtn.append(element('span', 'ĐÃ NHẬN', 'm8-quest-stamp is-claimed'));
+      list.append(rowBtn);
+    }
+    navCol.append(list);
+
+    for (const [gid, glabel] of [['sub', 'Nhiệm vụ phụ'], ['daily', 'Nhiệm vụ hoạt động']]) {
+      navCol.append(actionButton(glabel, () => { questGroup = gid; render(); }, {
+        className: `m8-quest-acc${questGroup === gid ? ' is-open' : ''}`,
+      }));
+    }
+
+    const detail = element('div', null, 'm8-quests-detail');
+    const activeQuest = quests.find(q => q.id === selectedQuestId);
+    if (activeQuest) {
+      const head = element('div', null, 'm8-quest-detail-head');
+      const titleBox = element('div', null, 'm8-quest-detail-title');
+      titleBox.append(element('small', 'nhiệm vụ'), element('h3', activeQuest.title));
+      const stars = activeQuest.target >= 5 ? '★★★' : activeQuest.target >= 2 ? '★★☆' : '★☆☆';
+      head.append(titleBox, element('div', `ĐỘ KHÓ: ${stars}`, 'm8-quest-diff'));
+      detail.append(head);
+
+      detail.append(element('p', `Tham gia hoàn thành "${activeQuest.title}" (${activeQuest.progress}/${activeQuest.target}) để nhận phần thưởng hậu hĩnh.`, 'm8-quest-desc'));
+
+      detail.append(element('div', 'Tiến độ nhiệm vụ', 'm8-quest-sec-label'));
+      const progBox = element('div', null, `m8-quest-prog-box${activeQuest.done ? ' is-done' : ''}`);
+      progBox.append(
+        element('span', activeQuest.title),
+        element('strong', `${activeQuest.progress}/${activeQuest.target}`),
+        ...(activeQuest.done ? [element('span', '✔', 'm8-quest-prog-check')] : []),
+      );
+      detail.append(progBox);
+
+      detail.append(element('div', 'Phần thưởng', 'm8-quest-sec-label'));
+      const rewRow = element('div', null, 'm8-quest-rewards-grid');
+      const currencyUrls = {
+        cash: ['Xu', '/rez/zh_CN/gui_summer/controls/shop/ac251f4bf91a3bc08dd567fc74cc41d5.png'],
+        gift: ['Xu Khóa', '/rez/zh_CN/gui_summer/controls/shop/74fdc4f6d3d963e488b8842499d66567.png'],
+        silver: ['Xu Khóa', '/rez/zh_CN/gui_summer/controls/shop/74fdc4f6d3d963e488b8842499d66567.png'],
+        golden: ['Bạc', '/rez/zh_CN/gui_summer/controls/shop/d4f4608852fb696c5adac867d2d568e4.png'],
+        spins: ['Vòng Quay', '/rez/zh_CN/gui_summer/controls/main/1fa91ac72e386b0952cfaa582d51d2d6.png'],
+      };
+      const rawRewards = Array.isArray(activeQuest.rewards)
+        ? activeQuest.rewards
+        : Object.entries(activeQuest.rewards || {}).map(([id, quantity]) => ({kind: 'currency', id, quantity}));
+      for (const rw of rawRewards) {
+        let imgUrl = '';
+        let labelText = rw.label || '';
+        if (rw.kind === 'currency') {
+          const meta = currencyUrls[rw.id];
+          if (meta) {
+            imgUrl = meta[1];
+            if (!labelText) labelText = `${meta[0]} ×${numberText(rw.quantity)}`;
+          }
+        } else if (rw.kind === 'item') {
+          const itemKey = ui.assets?.garage?.items?.[String(rw.id)]?.icon;
+          const itemAsset = itemKey && (ui.assets?.resources?.get?.(itemKey) || ui.assets?.ui?.assets?.[itemKey] || ui.assets?.garage?.assets?.[itemKey] || ui.assets?.get?.(itemKey));
+          imgUrl = itemAsset?.url || '/rez/zh_CN/gui_summer/controls/main/1fa91ac72e386b0952cfaa582d51d2d6.png';
+          if (!labelText) labelText = `Vật phẩm ×${numberText(rw.quantity)}`;
+        }
+        const tile = element('div', null, 'm8-quest-reward-card');
+        const box = element('div', null, 'm8-quest-reward-ico-box');
+        if (imgUrl) {
+          const img = element('img', null, '');
+          img.alt = labelText || 'Phần thưởng'; img.draggable = false; img.src = imgUrl;
+          box.append(img);
+        } else {
+          box.append(element('span', '🎁'));
+        }
+        tile.append(box, element('span', labelText || 'Phần thưởng'));
+        rewRow.append(tile);
+      }
+      detail.append(rewRow);
+
+      const foot = element('div', null, 'm8-quest-detail-foot');
+      const claimBtn = actionButton(activeQuest.claimed ? 'ĐÃ NHẬN' : activeQuest.done ? 'NHẬN THƯỞNG' : 'CHƯA XONG',
+        () => runAction('quest_claim', {quest_id: activeQuest.id}), {
+          className: 'm8-quest-claim-btn',
+          disabled: busy || activeQuest.claimed || !activeQuest.done,
+          testId: `quest-claim-${activeQuest.id}`,
+        });
+      foot.append(claimBtn);
+      detail.append(foot);
+    } else {
+      detail.append(element('p', 'Hiện chưa có nhiệm vụ nào khả dụng.', 'm8-quest-desc'));
+    }
+
+    split.append(navCol, detail);
+    body.append(split);
   };
 
   const EXTENDED_META = {

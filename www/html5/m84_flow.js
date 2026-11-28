@@ -1,7 +1,7 @@
 import {buildRankedPanel} from './m813_ranked.js';
-import {element,assetImage,textInput,setText} from './m8_ui_helpers.js';
+import {element,actionButton,assetImage,textInput,setText} from './m8_ui_helpers.js';
 import {createNativePanel} from './m81_native_panel.js';
-import {isBattleMap as isPKMap,isBattleMode as isPKMode,battleMapName as pkMapName} from './m810_modes.js';
+import {BATTLE_MAPS,isBattleMap as isPKMap,isBattleMode as isPKMode,battleMapName as pkMapName} from './m810_modes.js';
 import {ROOM_SIDEBAR_PLAYER_LAYOUT as SIDEBAR,roomOrnamentRect,roomNamePresentation,styleRoomPlayerName} from './m81330_room_layout.js';
 import {sharedWaitingRoom,roomPerson,roomCanStart,roomAction,createRoomsOnlineList} from './m81337_rooms_ui.js';
 import {liveChat} from './m8_live_chat.js';
@@ -120,7 +120,7 @@ function createChat(ui,isRoom){
 
   const inputWrap=at(element('div',null,'m84-chat-input'),0,159,238,40);
   inputWrap.append(art(ui,'chatbghead',2,-3),art(ui,'chatbgmid',112,-3,94,43),art(ui,'chatbgtail',206,-3),at(channelLabel,25,10,68,19));
-  const input=at(textInput('',{maxLength:120,placeholder:'Enter chat…'}),104,8,96,22);
+  const input=at(textInput('',{maxLength:120,placeholder:'Enter chat…'}),100,8,98,22);
   input.classList.add('m84-chat-live-input');
   input.setAttribute('aria-label','Nhập tin nhắn chat');
   const submitChat=()=>{
@@ -321,6 +321,42 @@ export function showFindRoom(ui){
   panel.content.append(confirm);shade.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();close();}else if(event.key==='Enter'&&!confirm.disabled){event.preventDefault();confirm.click();}});
   ui.content.append(shade);input.focus();
 }
+function roomWireMode(row){
+  if(!row)return 3;
+  if(row.mode.startsWith('occupy_'))return 2;
+  if(row.mode.startsWith('base_')||row.mode==='escort_bomb')return 1;
+  if(row.mode.startsWith('death_'))return 4;
+  return 3;
+}
+function showRoomMapPicker(ui){
+  if(ui.roomMapShade||ui.state?.play.busy)return;
+  const room=sharedWaitingRoom(ui.state);
+  if(!room||room.owner_id!==ui.state.accountId||room.ranked||room.auto_matched)return;
+  const shade=at(element('div',null,'m81-create-shade m8-bb-map-shade'),0,0,1018,618);
+  ui.roomMapShade=shade;
+  const close=()=>{shade.remove();if(ui.roomMapShade===shade)ui.roomMapShade=null;};
+  const panel=createNativePanel({assets:{...ui.assets.ui.assets,...ui.assets.panels.assets},kind:'box1',state:'CONFIRM',width:640,height:440,
+    close:{asset:'public.close',x:600,y:13,label:'Đóng'},onClose:close});
+  shade.append(at(panel.root,189,89,640,440));
+  panel.content.append(label('CHỌN BẢN ĐỒ TỶ THÍ',170,15,300,26,'m84-flow-centered m8-bangbang-find-title'));
+  const grid=at(element('div',null,'m8-bb-map-grid'),24,52,592,366);
+  const currentMapId=Number(ui.state.flow.mapId);
+  for(const row of BATTLE_MAPS.filter(m=>m.mode!=='test_desert')){
+    const preview=ui.assets.m3.maps[String(row.mapId)]?.preview;
+    const card=actionButton('',()=>ui.run(async()=>{
+      await ui.client.setRoomMap(row.mapId,roomWireMode(row));
+      close();
+    }),{className:`m8-bb-map-card${row.mapId===currentMapId?' is-selected':''}`,testId:`m8-room-pick-map-${row.mapId}`,title:`${row.group} · ${row.name}`});
+    if(preview)card.append(assetImage(preview,row.name,'m8-bb-map-thumb'));
+    const meta=element('div',null,'m8-bb-map-meta');
+    meta.append(element('strong',row.name),element('span',row.group));
+    card.append(meta);
+    grid.append(card);
+  }
+  panel.content.append(grid);
+  shade.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close();}});
+  ui.content.append(shade);
+}
 function createRoomCard(ui,person,slot,camp,selfCamp,seat=null){
   const managed=sharedWaitingRoom(ui.state),host=managed?.owner_id===ui.state.accountId,mutations=[];
   const root=at(element('article',null,'m84-room-card'),NATIVE_ROOM_LAYOUT.columns[slot],NATIVE_ROOM_LAYOUT.rows[camp-1],158,159);
@@ -328,7 +364,20 @@ function createRoomCard(ui,person,slot,camp,selfCamp,seat=null){
   if(seat){root.dataset.serverSlot=String(seat.slot);root.dataset.kind=seat.kind;}
   root.append(art(ui,camp===selfCamp?'pvp5v5_playerbox_blueteam':'pvp5v5_playerbox_redteam'),art(ui,'pvp5v5_playerbox'));
   if(!person){
-    const a=get(ui,'avatar_card_waitplayer_t');root.append(art(ui,'avatar_card_waitplayer_t',(158-a.width)/2,(159-a.height)/2));root.setAttribute('aria-label',`Phe ${camp} · Vị trí trống`);
+    const canMove=managed?!managed.auto_matched:camp!==selfCamp;
+    if(canMove){
+      const hit=actionButton('',managed
+        ?roomAction(ui,managed.room_id,()=>ui.client.moveRoomPlayer(ui.state.accountId,camp,seat.slot))
+        :()=>{if(camp!==selfCamp)return ui.run(()=>ui.client.changeRoomCamp());},
+        {className:'m8-bb-empty-seat-hit',testId:`room-join-slot-${camp}-${slot}`,title:`Chuyển sang Phe ${camp===1?'Xanh':'Đỏ'} · Ô ${slot+1}`});
+      hit.append(art(ui,'avatar_card_waitplayer_t',(158-get(ui,'avatar_card_waitplayer_t').width)/2,(159-get(ui,'avatar_card_waitplayer_t').height)/2));
+      hit.append(element('span',camp===selfCamp?'Chuyển vị trí':'Đổi sang phe này','m8-bb-seat-hint'));
+      root.append(hit);
+      mutations.push(hit);
+    }else{
+      const a=get(ui,'avatar_card_waitplayer_t');root.append(art(ui,'avatar_card_waitplayer_t',(158-a.width)/2,(159-a.height)/2));
+    }
+    root.setAttribute('aria-label',`Phe ${camp} · Vị trí trống`);
     return {root,mutations};
   }
   const own=person.accountId===ui.state.accountId,master=person.accountId===(managed?.owner_id||ui.state.flow.creatorAccountId);
@@ -352,7 +401,7 @@ function createRoomCard(ui,person,slot,camp,selfCamp,seat=null){
       const remove=button(ui,'avatar_card_button_s',seat.kind==='bot'?'Xóa bot':'Mời '+person.name+' rời phòng',
         roomAction(ui,managed.room_id,()=>ui.client.removeRoomSeat(seat.slot,seat.account_id)),120,12,{icon:'avatar_card_ico_quit_s',testId:`room-remove-${seat.slot}`});
       root.append(remove);mutations.push(remove);
-      if(seat.kind==='human'){
+      if(seat.kind==='human'&&!managed.auto_matched){
         const move=button(ui,'button_2_s_blue','Chuyển '+person.name+' sang phe '+(3-camp),
           roomAction(ui,managed.room_id,()=>ui.client.moveRoomPlayer(person.accountId,3-camp)),49,12,{width:64,height:24,testId:`room-move-${seat.account_id}`});
         move.append(element('span','Đổi phe','m81337-card-caption'));root.append(move);mutations.push(move);
@@ -382,21 +431,32 @@ export function buildNativeRoom(ui){
   ui.roomCount=label('',650,55,141,22,'m81337-room-count');
   ui.content.append(ui.roomCount);
   ui.roomCards=at(element('section',null,'m84-room-roster'),0,0,808,399);ui.roomCards.setAttribute('aria-label','Đội hình hai phe');ui.content.append(ui.roomCards);
-  ui.roomMap=at(assetImage(ui.assets.m3.maps[String(ui.state?.flow?.mapId)]?.preview,mapName(ui.state?.flow?.mapId)),509,433,168,100);ui.content.append(ui.roomMap,art(ui,'startgame_background_t',498,424));
+  ui.roomMap=at(assetImage(ui.assets.m3.maps[String(ui.state?.flow?.mapId)]?.preview,mapName(ui.state?.flow?.mapId)),509,433,168,100);
+  ui.roomMapBtn=actionButton('',()=>showRoomMapPicker(ui),{className:'m8-bb-room-map-hit',testId:'m8-room-pick-map',title:'Chủ phòng bấm để đổi bản đồ'});
+  placeMapHit(ui.roomMapBtn,498,424,188,118);
+  ui.roomMapBadge=element('span','CHỌN MAP','m8-bb-room-map-badge');
+  ui.roomMapBtn.append(ui.roomMapBadge);
+  ui.content.append(ui.roomMap,art(ui,'startgame_background_t',498,424),ui.roomMapBtn);
   ui.readyButton=button(ui,'ready_button_t','Sẵn sàng',()=>ui.run(()=>{const self=ui.state.flow.roster.find(c=>c.accountId===ui.state.accountId);return ui.client.setReady(!self?.ready);}),688,440,{testId:'m8-ready'});
   ui.startButton=button(ui,'startgame_button_t','Vào game',()=>ui.run(()=>ui.client.startMatch()),688,440,{testId:'m8-start'});
   ui.ownerCancel=button(ui,'button_2_s_blue','Hủy sẵn sàng',()=>ui.run(()=>ui.client.setReady(false)),687,528,{testId:'m81-owner-cancel-ready'});
   ui.ownerCancel.append(label('Hủy sẵn sàng',0,2,86,22,'m84-cancel-label'));
-  ui.changeCamp=button(ui,'button_2_blue','Đổi phe',()=>ui.run(()=>ui.client.changeRoomCamp()),595,404,{icon:'b2_changeteam_t',testId:'m82-change-camp'});
+  ui.changeCamp=button(ui,'button_2_blue','Đổi phe',()=>ui.run(()=>ui.client.changeRoomCamp()),594,398,{icon:'b2_changeteam_t',testId:'m82-change-camp'});
   ui.roomSidebar=createSidebar(ui);ui.content.append(ui.readyButton,ui.startButton,ui.ownerCancel,ui.changeCamp,createChat(ui,true),ui.roomSidebar.root);
 }
+function placeMapHit(node,x,y,w,h){return at(node,x,y,w,h);}
 export function updateNativeRoom(ui){
   const s=ui.state,managed=sharedWaitingRoom(s),roster=managed?managed.seats.map(row=>roomPerson(s,row)).filter(Boolean):s.flow.roster;
   const self=roster.find(c=>c.accountId===s.accountId),selfCamp=self?.camp||1;
   const busy=!!s.play.busy||s.phase!=='ready',owner=(managed?.owner_id||s.flow.creatorAccountId)===s.accountId;
   setText(ui.roomTitle,mapName(s.flow.mapId));setText(ui.roomId,String(s.play.room?.roomId||s.flow.roomId||''));
   setText(ui.roomCount,managed?`${managed.ranked?'Rank · ':''}${managed.human_count}/10 người chơi`:'');
-  ui.roomSidebar?.update();ui.changeCamp.disabled=busy||!isPKMap(s.flow.mapId);
+  ui.roomSidebar?.update();
+  const canSwitchTeam=!busy&&isPKMap(s.flow.mapId)&&!managed?.auto_matched;
+  ui.changeCamp.disabled=!canSwitchTeam;
+  ui.changeCamp.hidden=!!managed?.auto_matched;
+  const canPickMap=!busy&&owner&&managed&&!managed.ranked&&!managed.auto_matched;
+  if(ui.roomMapBtn){ui.roomMapBtn.disabled=!canPickMap;ui.roomMapBtn.hidden=!canPickMap;}
   const preview=ui.assets.m3.maps[String(s.flow.mapId)]?.preview;
   if(preview&&ui.roomMap.getAttribute('src')!==preview.url)ui.roomMap.src=preview.url;
   ui.roomMap.alt=mapName(s.flow.mapId);
@@ -406,7 +466,7 @@ export function updateNativeRoom(ui){
     // Readiness, latency and busy changes must not detach a running timeline.
     const appearance=JSON.stringify([person?.accountId,person?.name,person?.level,person?.tankId,person?.tankLevel,
       person?.externalId,person?.haloId,person?.decorateId,person?.vipLevel,selfCamp,s.flow.creatorAccountId,
-      managed?.room_id,managed?.owner_id,seat?.kind,managed?.bot_ai_camps[String(camp)]]);
+      managed?.room_id,managed?.owner_id,seat?.kind,managed?.bot_ai_camps[String(camp)],managed?.auto_matched]);
     let card=ui.nativeRoomCards.get(key);
     if(!card||card.appearance!==appearance){
       const next=createRoomCard(ui,person,slot,camp,selfCamp,seat);next.appearance=appearance;

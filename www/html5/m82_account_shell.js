@@ -67,8 +67,12 @@ export function placeInventoryDetails(ui,detail,selected,page) {
   const x=285+(index%9)*57,y=113+Math.floor(index/9)*57;
   detail.classList.add('m82-bag-item-detail');detail.hidden=!ui.inventoryDetails;
   if(!ui.inventoryDetails)return;
-  detail.setAttribute('role','region');detail.setAttribute('aria-label','Chi tiết vật phẩm');
-  at(detail,x>570?x-246:x+58,Math.max(93,Math.min(248,y)),238,268);
-  const close=ui.button('×',()=>{ui.inventoryDetails=false;ui.render();},{testId:'inventory-detail-close',title:'Đóng chi tiết vật phẩm'});close.classList.add('m82-bag-detail-close');detail.prepend(close);
+  detail.setAttribute('role','region');detail.setAttribute('aria-label','Tùy chọn vật phẩm');
+  const isRename=selected?.templateId===2600002;
+  const popW=isRename?210:86,popH=isRename?'auto':'auto';
+  const left=x+24+popW>820?Math.max(270,x-popW+8):x+26;
+  const top=Math.max(104,Math.min(360,y+18));
+  at(detail,left,top,popW,null);
+  if(popH==='auto')detail.style.height='auto';
   detail.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();ui.inventoryDetails=false;ui.afterRenderFocus=selected?`bag-item-${selected.templateId}`:null;ui.render();}});
 }

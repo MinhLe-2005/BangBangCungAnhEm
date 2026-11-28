@@ -228,14 +228,11 @@ export function openNormalShopPurchase(ui,offer){
   if(!canUseNormalShop(ui)||!offer?.available)return;
   openDialog(ui,{mode:'buy',goods:structuredClone(offer),payment:offer.payments[0].key,quantity:1});
 }
-export function openNormalShopBox(ui,item,container,{targetBatch=1}={}){
+export function openNormalShopBox(ui,item,container,{targetBatch=null}={}){
   if(!canUseNormalShop(ui)||!normalShopBox(ui,item.templateId))return;
-  openDialog(ui,{mode:'open_box',item:structuredClone(item),container,quantity:1});
-  if(targetBatch>1){
-    setTimeout(()=>{
-      if(ui.confirmation&&ui.confirmation.mode==='open_box')openBatchBoxes(ui,ui.confirmation,targetBatch);
-    },50);
-  }
+  const maxOpen=Math.max(1,Math.min(99,Number(item?.count)||1));
+  const initialQty=targetBatch&&Number.isInteger(targetBatch)?Math.max(1,Math.min(maxOpen,targetBatch)):maxOpen;
+  openDialog(ui,{mode:'open_box',item:structuredClone(item),container,quantity:initialQty});
 }
 export function openNormalShopRecovery(ui){
   if(!canRecover(ui))return;
@@ -502,7 +499,118 @@ async function openBatchBoxes(ui, value, totalCount) {
   }
 }
 
+function renderBoxUseDialog(ui, value) {
+  const overlay = element('div', null, 'm8-account-modal m81345-shop-overlay m8-bb-use-overlay');
+  overlay.dataset.testid = 'normal-shop-dialog';
+  const current = () => currentDialog(ui, value);
+  const cancel = () => { if (!current() || value.busy) return; ui.confirmation = null; ui.render(); };
+  const closeAsset = ui.assets?.panels?.assets?.['public.close'] || ui.assets?.ui?.assets?.['public.close'];
+  const {root, content} = createNativePanel({
+    assets: {...ui.assets.panels.assets, ...ui.assets.ui.assets},
+    width: 344, height: 224, kind: 'box1', state: 'CONFIRM',
+    ...(closeAsset ? {close: {asset: 'public.close', x: 306, y: 12, label: 'Đóng'}, onClose: cancel} : {}),
+  });
+  root.classList.add('m8-bb-use-panel');
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-label', 'Dùng vật phẩm');
+
+  content.append(at(element('div', 'DÙNG', 'm8-bb-use-title'), 0, 12, 344, 24));
+  const body = at(element('div', null, 'm8-bb-use-body'), 18, 46, 308, 122);
+  const footer = at(element('div', null, 'm8-bb-use-footer'), 18, 174, 308, 38);
+
+  const maxCount = Math.max(1, Math.min(99, Number(value.item?.count) || 1));
+  const qtyNow = Math.max(1, Math.min(maxCount, Math.trunc(Number(value.quantity) || 1)));
+  value.quantity = qtyNow;
+  const remainingBox = findRemainingBox(ui, value);
+
+  let primary = null;
+  if (value.stage !== 'done') {
+    body.append(element('div', 'Chọn số lượng dùng', 'm8-bb-use-subtitle'));
+    const mid = element('div', null, 'm8-bb-use-mid');
+    const itemCol = element('div', null, 'm8-bb-use-item-col');
+    const offerForArt = normalShopOffer(ui, value.item.templateId);
+    const art = offerForArt ? renderOfferArtwork(ui, offerForArt, 48) : null;
+    if (art) itemCol.append(art);
+    const boxName = nativeText(normalShopBox(ui, value.item.templateId)?.name || 'Hộp quà');
+    itemCol.title = boxName;
+    itemCol.append(element('span', `Có: ${numberText(value.item.count)}`, 'm8-bb-use-have'));
+
+    const stepper = element('div', null, 'm8-bb-use-stepper');
+    const setQty = next => {
+      if (!current() || value.busy) return;
+      value.quantity = Math.max(1, Math.min(maxCount, Math.trunc(Number(next) || 1)));
+      value.preview = null;
+      ui.render();
+    };
+    const minus = element('button', '−', 'm8-bb-step-circle is-minus');
+    minus.type = 'button'; minus.disabled = value.busy || qtyNow <= 1;
+    minus.addEventListener('click', () => setQty(qtyNow - 1));
+
+    const input = element('input', null, 'm8-bb-use-input');
+    input.type = 'number'; input.min = '1'; input.max = String(maxCount); input.value = String(qtyNow);
+    input.dataset.accountField = 'normal-shop-quantity';
+    input.dataset.testid = 'normal-shop-quantity';
+    input.disabled = value.busy;
+    input.addEventListener('change', () => setQty(input.value));
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && primary && !primary.disabled) { e.preventDefault(); primary.click(); } });
+
+    const plus = element('button', '+', 'm8-bb-step-circle is-plus');
+    plus.type = 'button'; plus.disabled = value.busy || qtyNow >= maxCount;
+    plus.addEventListener('click', () => setQty(qtyNow + 1));
+
+    const maxBtn = element('button', 'TỐI ĐA', 'm8-bb-use-max');
+    maxBtn.type = 'button'; maxBtn.disabled = value.busy;
+    maxBtn.addEventListener('click', () => setQty(maxCount));
+
+    stepper.append(minus, input, plus, maxBtn);
+    mid.append(itemCol, stepper);
+    body.append(mid);
+
+    primary = element('button', value.busy ? 'ĐANG MỞ…' : 'OK', 'm8-bb-use-ok-btn');
+    primary.type = 'button';
+    primary.dataset.testid = 'normal-shop-confirm';
+    primary.disabled = value.busy || !canUseNormalShop(ui);
+    primary.addEventListener('click', () => {
+      if (!current() || value.busy || !canUseNormalShop(ui)) return;
+      if (value.quantity <= 1) runOneStepOrAction(ui, value, 'apply');
+      else openBatchBoxes(ui, value, value.quantity);
+    });
+    if (!canUseNormalShop(ui) && !value.busy) body.append(note(blocker(ui), 'error'));
+  } else {
+    const doneWrap = element('div', null, 'm8-bb-use-done');
+    doneWrap.append(element('strong', 'Mở vật phẩm thành công!'));
+    body.append(doneWrap);
+    primary = element('button', 'OK', 'm8-bb-use-ok-btn');
+    primary.type = 'button';
+    primary.dataset.testid = 'normal-shop-cancel';
+    primary.addEventListener('click', cancel);
+    if (remainingBox && remainingBox.count > 0) {
+      const nextBtn = element('button', `Mở tiếp (${remainingBox.count})`, 'm8-bb-use-max');
+      nextBtn.type = 'button';
+      nextBtn.addEventListener('click', () => openNormalShopBox(ui, remainingBox, value.container));
+      footer.append(nextBtn);
+    }
+  }
+  if (value.notice) {
+    const status = note(value.notice);
+    status.setAttribute('role', 'status');
+    status.classList.add('m8-bb-use-notice');
+    body.append(status);
+  }
+  if (primary) footer.prepend(primary);
+  content.append(body, footer);
+  overlay.append(root);
+  overlay.initialFocus = body.querySelector('.m8-bb-use-input') || primary;
+  overlay.addEventListener('keydown', event => {
+    event.stopPropagation();
+    if (event.key === 'Escape') { event.preventDefault(); cancel(); }
+  });
+  return overlay;
+}
+
 export function renderNormalShopConfirmation(ui,value){
+  if (value.mode === 'open_box' && !ui.snapshot.normalShop?.pending) return renderBoxUseDialog(ui, value);
   const overlay=element('div',null,'m8-account-modal m81345-shop-overlay');overlay.dataset.testid='normal-shop-dialog';
   const current=()=>currentDialog(ui,value),cancel=()=>{if(!current()||value.busy)return;ui.confirmation=null;ui.render();};
   const closeAsset = ui.assets?.panels?.assets?.['public.close'] || ui.assets?.ui?.assets?.['public.close'];

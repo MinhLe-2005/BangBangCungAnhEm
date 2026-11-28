@@ -5,7 +5,7 @@ import {encodeFrame} from './sixcube.js';
 
 export const ROOMS_REQUEST=60006,ROOMS_REPLY=60007;
 export const ROOM_ACTIONS=Object.freeze(['status','subscribe','list','join','invite','accept','decline',
-  'team','kick','remove_bot','add_bot','bot_policy','ready','leave','rank_queue','rank_cancel']);
+  'team','set_map','kick','remove_bot','add_bot','bot_policy','ready','leave','rank_queue','rank_cancel']);
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const integer=(value,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(value)&&value>=0&&value<=max;
 const id=value=>integer(value,0xffffffff)&&value>0;
@@ -28,10 +28,12 @@ export function encodeRoomsRequest(action,request_id,values={}){
     if(values.camp!==undefined){need(camp(values.camp));data.camp=values.camp;}
   }else if(['accept','decline'].includes(action)){
     need(text(values.invite_id,128)&&values.invite_id.length>0);data.invite_id=values.invite_id;
-  }else if(['team','kick','remove_bot','add_bot','bot_policy'].includes(action)){
+  }else if(['team','set_map','kick','remove_bot','add_bot','bot_policy'].includes(action)){
     need(integer(values.revision));data.revision=values.revision;
     if(['team','add_bot','bot_policy'].includes(action)){need(camp(values.camp));data.camp=values.camp;}
     if(action==='team'&&values.account_id!==undefined){need(id(values.account_id));data.account_id=values.account_id;}
+    if(action==='team'&&values.slot!==undefined){need(integer(values.slot,9));data.slot=values.slot;}
+    if(action==='set_map'){need(id(values.map_id)&&integer(values.mode,255)&&values.mode>=1);data.map_id=values.map_id;data.mode=values.mode;}
     if(['kick','remove_bot'].includes(action)){
       need(integer(values.slot,9)&&id(values.expected_account_id));
       data.slot=values.slot;data.expected_account_id=values.expected_account_id;

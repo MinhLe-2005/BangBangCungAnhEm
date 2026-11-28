@@ -97,7 +97,22 @@ export class M81337Connection extends M81332Connection{
     if(!isManagedWaitingRoom(this.state.multiplayer,this.state.play))throw new Error('Phòng không còn ở bước chờ.');
     return this.state.multiplayer.room;
   }
-  moveRoomPlayer(account_id,camp){const room=this.currentManagedRoom();return this.roomCommand('team',{account_id,camp,revision:room.revision});}
+  async moveRoomPlayer(account_id,camp,slot=null){
+    const send=()=>this.roomCommand('team',{account_id,camp,revision:this.currentManagedRoom().revision,...(Number.isInteger(slot)?{slot}:{})});
+    try{return await send();}
+    catch(error){
+      if(error?.code==='room_changed'){await this.roomCommand('status');return send();}
+      throw error;
+    }
+  }
+  async setRoomMap(map_id,mode){
+    const send=()=>this.roomCommand('set_map',{map_id,mode,revision:this.currentManagedRoom().revision});
+    try{return await send();}
+    catch(error){
+      if(error?.code==='room_changed'){await this.roomCommand('status');return send();}
+      throw error;
+    }
+  }
   removeRoomSeat(slot,expectedAccountId){
     const room=this.currentManagedRoom(),seat=room.seats.find(row=>row.slot===slot);
     if(!seat||seat.kind==='empty'||seat.account_id!==expectedAccountId)throw new Error('Vị trí đã thay đổi; hãy chọn lại.');

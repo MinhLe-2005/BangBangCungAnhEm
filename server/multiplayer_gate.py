@@ -282,6 +282,8 @@ class MultiplayerGate:
     def _create(self, payload=None):
         self._refresh_profile()
         setup = bot_setup.load_setup(self.db)
+        if setup['mode'] == 'test_desert' and (payload is None or payload[0] != 9):
+            setup = dict(setup, mode='pk_robo')
         if setup['mode'].startswith('test'):
             return False
         setup = dict(setup, allies=[], enemies=[])
@@ -572,6 +574,8 @@ class MultiplayerGate:
                     with storage.connection(write=True) as opened:
                         self.state.update(ranked_matches.brief(opened, self.profile))
                 self._refresh_profile(freeze=request['action'] == 'rank_queue')
+                if request['action'] == 'set_map' and request.get('map_id') not in bot_setup.BOT_MAPS:
+                    raise ValueError('Bản đồ phòng chưa được hỗ trợ.')
                 bot = self._add_bot(request) if request['action'] == 'add_bot' else None
                 reply = self.hub.command(self.profile, self.generation, request, bot=bot)
                 self._send([(REPLY, encode_reply(reply))])
