@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import gzip
+import hashlib
 import os
 import json
 import logging
+import shutil
+import socket
 import sys
 import threading
 import time
@@ -44,10 +48,73 @@ _CACHEABLE_EXTS = (
     ".png", ".webp", ".jpg", ".jpeg", ".gif", ".mp3", ".ogg", ".wav",
     ".swf", ".wasm", ".swz", ".dat", ".cub", ".mo", ".json", ".js", ".css",
 )
+_GZIP_EXTS = (".json", ".js", ".css", ".html", ".htm", ".xml", ".svg", ".txt")
+GZIP_CACHE_DIR = ROOT / "runtime" / "gzip_cache"
+_GZIP_LOCKS_GUARD = threading.Lock()
+_GZIP_KEY_LOCKS: dict[str, threading.Lock] = {}
+_NETZONE_MISS_GUARD = threading.Lock()
+_NETZONE_MISS_CACHE: set[str] = set()
+
+
+def _gzip_lock_for(key: str) -> threading.Lock:
+    with _GZIP_LOCKS_GUARD:
+        lock = _GZIP_KEY_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _GZIP_KEY_LOCKS[key] = lock
+        return lock
+
+
+def _ensure_gzip_file(source: Path, mtime_ns: int, size: int) -> Path | None:
+    """Compress source into runtime/gzip_cache/ atomically once per (path, mtime_ns, size)."""
+    key = hashlib.sha256(f"{source.as_posix()}|{mtime_ns}|{size}".encode("utf-8")).hexdigest()
+    gz_path = GZIP_CACHE_DIR / f"{key}.gz"
+    if gz_path.is_file():
+        return gz_path
+    with _gzip_lock_for(key):
+        if gz_path.is_file():
+            return gz_path
+        try:
+            GZIP_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            tmp_path = GZIP_CACHE_DIR / f"{key}.{threading.get_ident()}.tmp"
+            with source.open("rb") as src, gzip.open(tmp_path, "wb", compresslevel=6) as dst:
+                shutil.copyfileobj(src, dst, length=256 * 1024)
+            if tmp_path.stat().st_size >= size:
+                tmp_path.unlink(missing_ok=True)
+                return None
+            tmp_path.replace(gz_path)
+            return gz_path
+        except OSError:
+            return None
+
+
+def _prewarm_gzip_cache() -> None:
+    """Pre-compress large JSON catalogs in the background at startup for instant Cloudflare transfer."""
+    html5_dir = WWW / "html5"
+    if not html5_dir.is_dir():
+        return
+    try:
+        candidates = sorted(
+            (p for p in html5_dir.glob("*.json") if p.is_file() and p.stat().st_size >= 256 * 1024),
+            key=lambda p: p.stat().st_size,
+            reverse=True,
+        )
+        for p in candidates:
+            st = p.stat()
+            _ensure_gzip_file(p, st.st_mtime_ns, st.st_size)
+    except Exception:
+        pass
 
 
 class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+
+    def setup(self) -> None:
+        super().setup()
+        try:
+            self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
 
     def __init__(self, *args, **kwargs):
         self._has_cache_control = False
@@ -92,11 +159,96 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'")
         elif getattr(self, "_response_code", 0) == 200 and not getattr(self, "_has_cache_control", False):
             lower_path = path.lower()
-            if lower_path.endswith("/") or lower_path.endswith(".html"):
+            if lower_path.endswith("/") or lower_path.endswith((".html", ".htm", ".js", ".css")):
                 self.send_header("Cache-Control", "no-cache")
             elif lower_path.endswith(_CACHEABLE_EXTS):
                 self.send_header("Cache-Control", "public, max-age=86400")
         super().end_headers()
+
+    def _serve_static_fast(self, path: str, *, head_only: bool = False) -> bool:
+        """Serve static files with ETag 304 support and pre-cached gzip for text/JSON."""
+        local = Path(self.translate_path(path))
+        try:
+            local.resolve().relative_to(WWW.resolve())
+        except ValueError:
+            return False
+        if local.is_dir():
+            if not path.endswith("/"):
+                return False
+            for idx in ("index.html", "index.htm"):
+                candidate = local / idx
+                if candidate.is_file():
+                    local = candidate
+                    break
+            else:
+                return False
+        if not local.is_file():
+            return False
+        try:
+            st = local.stat()
+        except OSError:
+            return False
+        etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        lower = local.name.lower()
+        if lower.endswith((".html", ".htm", ".js", ".css")):
+            cache_ctrl = "no-cache"
+        elif lower.endswith(_CACHEABLE_EXTS):
+            cache_ctrl = "public, max-age=86400"
+        else:
+            cache_ctrl = "no-cache"
+
+        inm = self.headers.get("If-None-Match")
+        if inm:
+            tags = [t.strip().removeprefix("W/").strip() for t in inm.split(",")]
+            if etag in tags or "*" in tags:
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.send_header("Last-Modified", self.date_time_string(st.st_mtime))
+                self.send_header("Cache-Control", cache_ctrl)
+                self.end_headers()
+                return True
+
+        ctype = self.guess_type(str(local))
+        accept_gzip = "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+        want_gzip = (
+            accept_gzip
+            and not self.headers.get("Range")
+            and lower.endswith(_GZIP_EXTS)
+            and st.st_size >= 1024
+        )
+        gz_path = _ensure_gzip_file(local, st.st_mtime_ns, st.st_size) if want_gzip else None
+
+        try:
+            if gz_path is not None:
+                gz_size = gz_path.stat().st_size
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
+                self.send_header("Content-Length", str(gz_size))
+                self.send_header("ETag", etag)
+                self.send_header("Last-Modified", self.date_time_string(st.st_mtime))
+                self.send_header("Cache-Control", cache_ctrl)
+                self.end_headers()
+                if not head_only:
+                    with gz_path.open("rb") as fh:
+                        shutil.copyfileobj(fh, self.wfile, length=256 * 1024)
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                if lower.endswith(_GZIP_EXTS):
+                    self.send_header("Vary", "Accept-Encoding")
+                self.send_header("Content-Length", str(st.st_size))
+                self.send_header("ETag", etag)
+                self.send_header("Last-Modified", self.date_time_string(st.st_mtime))
+                self.send_header("Cache-Control", cache_ctrl)
+                self.end_headers()
+                if not head_only:
+                    with local.open("rb") as fh:
+                        shutil.copyfileobj(fh, self.wfile, length=256 * 1024)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+        return True
 
     def do_HEAD(self) -> None:
         path = urlparse(self.path).path
@@ -106,6 +258,8 @@ class Handler(SimpleHTTPRequestHandler):
         if admin_buff.page_path(path):
             if not admin_buff.protect_page(self):
                 return
+        if self._serve_static_fast(path, head_only=True):
+            return
         super().do_HEAD()
 
     def log_message(self, fmt: str, *args) -> None:
@@ -223,35 +377,44 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path in ("/", "/index.html"):
             self.path = "/index.html"
+            if self._serve_static_fast("/index.html"):
+                return
             return super().do_GET()
+
+        if self._serve_static_fast(path):
+            return
 
         file_path = WWW / path.lstrip("/")
         if not file_path.exists():
-            # Dynamically fetch & cache any missing asset from netzone mirror
+            # Dynamically fetch & cache any missing asset from netzone mirror (negative-cached)
             if path.startswith("/rez/") or path.endswith((".swf", ".png", ".jpg", ".dat", ".cub", ".xml")):
-                try:
-                    import urllib.request
-                    import ssl
-                    ctx = ssl.create_default_context()
-                    ctx.check_hostname = False
-                    ctx.verify_mode = ssl.CERT_NONE
-                    upstream_url = f"https://netzone.id.vn{path}"
-                    req = urllib.request.Request(upstream_url, headers={"User-Agent": "Mozilla/5.0 BB-private-mirror"})
-                    with urllib.request.urlopen(req, context=ctx, timeout=5) as resp:
-                        if resp.status == 200:
-                            data = resp.read()
-                            file_path.parent.mkdir(parents=True, exist_ok=True)
-                            file_path.write_bytes(data)
-                            log.info(f"[http] Proxy-cached {path} ({len(data)} bytes) from netzone")
-                            self.send_response(200)
-                            ctype = self.guess_type(str(file_path))
-                            self.send_header("Content-Type", ctype)
-                            self.send_header("Content-Length", str(len(data)))
-                            self.end_headers()
-                            self.wfile.write(data)
-                            return
-                except Exception:
-                    pass
+                with _NETZONE_MISS_GUARD:
+                    already_missed = path in _NETZONE_MISS_CACHE
+                if not already_missed:
+                    try:
+                        import urllib.request
+                        import ssl
+                        ctx = ssl.create_default_context()
+                        ctx.check_hostname = False
+                        ctx.verify_mode = ssl.CERT_NONE
+                        upstream_url = f"https://netzone.id.vn{path}"
+                        req = urllib.request.Request(upstream_url, headers={"User-Agent": "Mozilla/5.0 BB-private-mirror"})
+                        with urllib.request.urlopen(req, context=ctx, timeout=1.5) as resp:
+                            if resp.status == 200:
+                                data = resp.read()
+                                file_path.parent.mkdir(parents=True, exist_ok=True)
+                                file_path.write_bytes(data)
+                                log.info(f"[http] Proxy-cached {path} ({len(data)} bytes) from netzone")
+                                self.send_response(200)
+                                ctype = self.guess_type(str(file_path))
+                                self.send_header("Content-Type", ctype)
+                                self.send_header("Content-Length", str(len(data)))
+                                self.end_headers()
+                                self.wfile.write(data)
+                                return
+                    except Exception:
+                        with _NETZONE_MISS_GUARD:
+                            _NETZONE_MISS_CACHE.add(path)
 
             if path.endswith(".xml"):
                 log.warning(f"[http] Missing XML fallback for {path}")
@@ -412,6 +575,7 @@ def main() -> None:
         log.error(f"[http] ERROR: Could not bind port {args.port}!")
         return
 
+    threading.Thread(target=_prewarm_gzip_cache, name="bb-gzip-prewarm", daemon=True).start()
     log.info(f"[http] http://{args.bind}:{args.port}/  www={WWW}")
     try:
         httpd.serve_forever()

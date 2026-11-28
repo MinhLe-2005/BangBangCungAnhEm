@@ -74,22 +74,40 @@ export class M8UIAssets {
       'm7_robo_ui_catalog','m3_asset_catalog','m81_panel_catalog','m82_shell_catalog','m82_animation_catalog',
       'm83_presentation_catalog','m83_chrome_catalog','m84_crystal_catalog','m84_panels_catalog','m84_flow_catalog','m85_tank_catalog',
       'm86_loading_catalog','m86_postmatch_catalog','m89_pk_catalog','m810_modes_catalog'];
-    const data=await Promise.all(names.map(async name=>{
-      const response=await fetch(`./${name}.json`,{cache:'no-store'});
-      if(!response.ok)throw new Error(`Không tải được giao diện (${name}).`);
-      if(name==='m8_garage_catalog'){
-        const bytes=await response.arrayBuffer();
-        this.garageCatalogSha256=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))]
-          .map(value=>value.toString(16).padStart(2,'0')).join('');
-        return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
-      }
-      return response.json();
-    }));
+    // Launch all static UI catalogs and sidecar JSONs in a single parallel batch instead of serial awaits.
+    const [data, pve, tanks, haloResponse, supplement, icons, boss, locale, skins, lac, skins34, skins35, icons35, levelLooks] = await Promise.all([
+      Promise.all(names.map(async name=>{
+        const response=await fetch(`./${name}.json`,{cache:'default'});
+        if(!response.ok)throw new Error(`Không tải được giao diện (${name}).`);
+        if(name==='m8_garage_catalog'){
+          const bytes=await response.arrayBuffer();
+          this.garageCatalogSha256=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))]
+            .map(value=>value.toString(16).padStart(2,'0')).join('');
+          return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+        }
+        return response.json();
+      })),
+      loadPveCatalog(),
+      loadM81319Tanks(),
+      fetch('./m812_halo_catalog.json',{cache:'default'}),
+      loadPvePresentation(),
+      loadM81328Icons(),
+      loadWorldBossCatalog(),
+      loadM81331Locale(),
+      loadM81333Skins(),
+      loadM81333LacSkin(),
+      loadM81334Skins(),
+      loadM81335Skins(),
+      loadM81335Icons(),
+      loadM81338LevelLooks(),
+    ]);
     [this.ui,this.garage,this.crystals,this.account,this.hud,this.m3,this.panels,this.shells,this.movies,this.presentation,this.chrome,this.crystalPresentation,this.accountPresentation,this.flowPresentation,this.tankPresentation,this.loadingPresentation,this.postmatchPresentation,this.pk]=data;
     this.modes=data.at(-1);
     const crystalArt=hydrateM81318CrystalArt(this.crystals,this.garage);
     this.crystals=data[2]=crystalArt.crystals;this.garage=data[1]=crystalArt.garage;
-    const pve=await loadPveCatalog();this.pve=hydrateM6Catalog(pve.catalog);this.pveCatalogSha256=pve.sha256;
+    this.pve=hydrateM6Catalog(pve.catalog);this.pveCatalogSha256=pve.sha256;
+    if(supplement.catalog.source?.assetCatalogSha256!==this.pveCatalogSha256)
+      throw new Error('Danh mục icon và tài nguyên PvE không cùng phiên bản.');
     for(const [id,map] of Object.entries(this.pve.maps)){
       const key=`loading.map${id}Mini`;
       this.loadingPresentation.assets[key]=map.minimap;
@@ -97,9 +115,8 @@ export class M8UIAssets {
       this.m3.maps[id]={...(this.m3.maps[id]||{}),name:map.name,preview:map.gui||map.minimap};
     }
     data.push(this.pve);
-    const tanks=await loadM81319Tanks();this.m81319Tanks=hydrateM6Catalog(tanks.catalog);this.m81319TanksSha256=tanks.sha256;
+    this.m81319Tanks=hydrateM6Catalog(tanks.catalog);this.m81319TanksSha256=tanks.sha256;
     data.push(this.m81319Tanks);
-    const haloResponse=await fetch('./m812_halo_catalog.json',{cache:'no-store'});
     if(!haloResponse.ok)throw new Error('Không tải được giao diện vòng sáng.');
     this.haloPresentation=await haloResponse.json();
     if(this.haloPresentation.schemaVersion!==1)throw new Error('Giao diện vòng sáng không hợp lệ.');
@@ -139,7 +156,6 @@ export class M8UIAssets {
       if(value.logical)this.resources.set(value.logical,value);
     }
     Object.assign(this.panels.selectionHeads||(this.panels.selectionHeads={}),this.movies.selectionHeads||{});
-    const supplement=await loadPvePresentation(this.pveCatalogSha256);
     mergePveMenus(this,this.pve,supplement.catalog);
     this.pvePresentationSha256=supplement.sha256;
     // Native/embedded aliases above remain untouched. The approved 11 item
@@ -149,31 +165,23 @@ export class M8UIAssets {
     }
     registerM81318CrystalArt(this.resources);
     mergeM81319Menus(this,this.m81319Tanks,this.pve.source.m6CatalogSha256);
-    const icons=await loadM81328Icons();
     mergeM81328Menus(this,icons.catalog,this.pve.source.m6CatalogSha256);
     this.m81328IconsSha256=icons.sha256;
-    const boss=await loadWorldBossCatalog();
     mergeWorldBossMenus(this,hydrateM6Catalog(boss.catalog),this.pve.source.m6CatalogSha256);
     this.worldBossCatalogSha256=boss.sha256;
-    mergeM81331MenuLocale(this,await loadM81331Locale());
-    const skins=await loadM81333Skins();
+    mergeM81331MenuLocale(this,locale);
     await mergeM81333MenuSkins(this,skins.catalog,this.garageCatalogSha256,this.pveCatalogSha256);
-    const lac=await loadM81333LacSkin();
     await mergeM81333LacMenus(this,hydrateM6Catalog(lac.catalog),{
       'm8_garage_catalog.json':this.garageCatalogSha256,'m81314_assets_catalog.json':this.pveCatalogSha256,'m81319_tanks_catalog.json':this.m81319TanksSha256});
-    const skins34=await loadM81334Skins();
     await mergeM81334Menus(this,hydrateM6Catalog(skins34.catalog),{
       'm8_garage_catalog.json':this.garageCatalogSha256,'m81314_assets_catalog.json':this.pveCatalogSha256,
       'm81319_tanks_catalog.json':this.m81319TanksSha256,'m81333_skins_catalog.json':skins.sha256,
       'm81333_lac_skin_catalog.json':lac.sha256});
-    const skins35=await loadM81335Skins();
     await mergeM81335Menus(this,hydrateM6Catalog(skins35.catalog),{
       'm8_garage_catalog.json':this.garageCatalogSha256,'m81314_assets_catalog.json':this.pveCatalogSha256,
       'm81319_tanks_catalog.json':this.m81319TanksSha256,'m81333_skins_catalog.json':skins.sha256,
       'm81333_lac_skin_catalog.json':lac.sha256,'m81334_skins_catalog.json':skins34.sha256});
-    const icons35=await loadM81335Icons();
     await mergeM81335IconsMenus(this,icons35.catalog,{'m8_garage_catalog.json':this.garageCatalogSha256});
-    const levelLooks=await loadM81338LevelLooks();
     await mergeM81338LevelLooksMenus(this,levelLooks.catalog,{
       'm8_garage_catalog.json':this.garageCatalogSha256,'m81319_tanks_catalog.json':this.m81319TanksSha256,
       'm81335_skins_catalog.json':skins35.sha256});

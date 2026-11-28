@@ -177,6 +177,7 @@ function renderPlay(state) {
 
 function render(state) {
   lastState = state;
+  scheduleBattleWarmup(state);
   if (outsideUI) { outsideUI.update(state); battleView?.update(state); return; }
   const busy = ['web', 'auth', 'gate', 'sync', 'reconnecting'].includes(state.phase), ready = state.phase === 'ready';
   byId('status-badge').textContent = phaseNames[state.phase] || state.phase;
@@ -237,9 +238,21 @@ battleView = new BattleView(client, battleAssets, run);
 client.prepareDynamicAssets = packet => battleAssets.preparePacket(packet);
 battleView.update(client.snapshot());
 outsideUI = new M8UI({host: byId('m8-shell'), client, run, getBattleView: () => battleView});
-outsideUI.ready.then(()=>{if(outsideUI.loaded){battleView.postmatch.setUI(outsideUI);battleView.setUI(outsideUI);}});
+outsideUI.ready.then(()=>{if(outsideUI.loaded){battleView.postmatch.setUI(outsideUI);battleView.setUI(outsideUI);scheduleBattleWarmup(lastState);}});
 battleView.onOpenSettings=()=>outsideUI.showSettings();
 outsideUI.update(client.snapshot());
+let battleCatalogWarmed = false;
+function scheduleBattleWarmup(state) {
+  if (battleCatalogWarmed || !outsideUI?.loaded || state?.phase !== 'ready') return;
+  if (!['lobby', 'hall', 'room', 'selecting'].includes(state.play?.phase)) return;
+  battleCatalogWarmed = true;
+  setTimeout(() => {
+    if (!outsideUI?.loaded || !client.state || client.state.phase !== 'ready') return;
+    battleAssets.loadCatalog().catch(() => {});
+    battleAssets.loadRoboCatalog().catch(() => {});
+    battleAssets.loadRoboExtensions().catch(() => {});
+  }, 1200);
+}
 byId('login-form').addEventListener('submit', event => {
   event.preventDefault();
   const username = byId('username').value.trim(), password = byId('password').value;
@@ -302,7 +315,7 @@ Object.defineProperty(window, 'bbM7', {value: battleDiagnostics, writable: false
 Object.defineProperty(window, 'bbM8', {value: Object.freeze({snapshot: () => ({
   ...client.snapshot(), ui: outsideUI.snapshot(), view: battleView.snapshot(),
 })}), writable: false});
-Promise.all([fetch('./tank_catalog.json', {cache: 'no-store'}), fetch('./m3_asset_catalog.json', {cache: 'no-store'})])
+Promise.all([fetch('./tank_catalog.json', {cache: 'default'}), fetch('./m3_asset_catalog.json', {cache: 'default'})])
   .then(async responses => {
     if (!responses.every(response => response.ok)) throw new Error('Không tải được danh mục hiển thị.');
     [catalog, assets] = await Promise.all(responses.map(response => response.json()));

@@ -331,7 +331,7 @@ export class M3Connection extends LobbyConnection {
       const after = gate.sequence;
       gate.send(encodeBattleEnter(scene.sceneId));
       await gate.until(history => [1586, 1550, 1551].every(id =>
-        history.some(p => p.sequence > after && p.msgId === id)), 'snapshot scene từ server', 30000);
+        history.some(p => p.sequence > after && p.msgId === id)), 'snapshot scene từ server', 90000);
       if (generation !== this.generation || this.state.play.scene !== scene) return;
       if (play.phase !== 'scene') throw new Error('Chưa nhận đủ snapshot scene hợp lệ.');
       this.update();

@@ -8,6 +8,7 @@
 /data/*.sqlite3-journal
 /runtime/cloudflared/
 /runtime/state/
+/runtime/gzip_cache/
 *.log
 *.pid
 __pycache__/

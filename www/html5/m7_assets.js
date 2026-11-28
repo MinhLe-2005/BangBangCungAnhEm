@@ -90,7 +90,7 @@ export class M7Assets extends M6Assets {
       const files = ['m71_kill_banner_catalog.json', 'm71_skill_name_catalog.json',
         'm72_status_catalog.json', 'm72_buff_texts.json'];
       const values = await Promise.all(files.map(async file => {
-        const response = await fetch(`./${file}`, {cache: 'no-store'});
+        const response = await fetch(`./${file}`, {cache: 'default'});
         if (!response.ok) throw new Error('Không tải được phần hiển thị bổ sung cho Robo.');
         const bytes = await response.arrayBuffer();
         this.roboExtensionHashes[file] = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
@@ -105,36 +105,41 @@ export class M7Assets extends M6Assets {
 
   async loadRoboCatalog() {
     if (!this.roboCatalogTask) this.roboCatalogTask = (async () => {
-      const response = await fetch('./m7_robo_ui_catalog.json', {cache: 'no-store'});
+      const [response, extra, presentation, tanks, icons, boss, locale, lac, skins34, skins35, levelLooks] = await Promise.all([
+        fetch('./m7_robo_ui_catalog.json', {cache: 'default'}),
+        loadPveCatalog(),
+        loadPvePresentation(),
+        loadM81319Tanks(),
+        loadM81328Icons(),
+        loadWorldBossCatalog(),
+        loadM81331Locale(),
+        loadM81333LacSkin(),
+        loadM81334Skins(),
+        loadM81335Skins(),
+        loadM81338LevelLooks(),
+      ]);
       if (!response.ok) throw new Error('Không tải được tài nguyên giao diện Robo.');
       const bytes = await response.arrayBuffer();
       this.roboCatalogSha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
         .map(value => value.toString(16).padStart(2, '0')).join('');
       this.roboCatalogBytes = bytes.byteLength;
       this.roboCatalog = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes));
-      const extra=await loadPveCatalog();
-      const presentation=await loadPvePresentation(extra.sha256);
+      if (presentation.catalog.source?.assetCatalogSha256 !== extra.sha256)
+        throw new Error('Danh mục icon và tài nguyên PvE không cùng phiên bản.');
       mergePveHud(this.roboCatalog,hydrateM6Catalog(extra.catalog),presentation.catalog);
-      const tanks=await loadM81319Tanks();
       mergeM81319Hud(this.roboCatalog,hydrateM6Catalog(tanks.catalog),extra.catalog.source.m6CatalogSha256);
-      const icons=await loadM81328Icons();
       mergeM81328Hud(this.roboCatalog,icons.catalog,extra.catalog.source.m6CatalogSha256);
-      const boss=await loadWorldBossCatalog();
       mergeWorldBossHud(this.roboCatalog,hydrateM6Catalog(boss.catalog),extra.catalog.source.m6CatalogSha256);
-      mergeM81331HudLocale(this.roboCatalog,await loadM81331Locale());
-      const lac=await loadM81333LacSkin();
+      mergeM81331HudLocale(this.roboCatalog,locale);
       await mergeM81333LacHud(this.roboCatalog,hydrateM6Catalog(lac.catalog),{
         'm7_robo_ui_catalog.json':this.roboCatalogSha256,'m81314_assets_catalog.json':extra.sha256,'m81319_tanks_catalog.json':tanks.sha256});
-      const skins34=await loadM81334Skins();
       await mergeM81334Hud(this.roboCatalog,hydrateM6Catalog(skins34.catalog),{
         'm7_robo_ui_catalog.json':this.roboCatalogSha256,'m81314_assets_catalog.json':extra.sha256,
         'm81319_tanks_catalog.json':tanks.sha256,'m81333_lac_skin_catalog.json':lac.sha256});
-      const skins35=await loadM81335Skins();
       await mergeM81335Hud(this.roboCatalog,hydrateM6Catalog(skins35.catalog),{
         'm7_robo_ui_catalog.json':this.roboCatalogSha256,'m81314_assets_catalog.json':extra.sha256,
         'm81319_tanks_catalog.json':tanks.sha256,'m81333_lac_skin_catalog.json':lac.sha256,
         'm81334_skins_catalog.json':skins34.sha256});
-      const levelLooks=await loadM81338LevelLooks();
       await mergeM81338LevelLooksHud(this.roboCatalog,levelLooks.catalog,{
         'm7_robo_ui_catalog.json':this.roboCatalogSha256,'m81319_tanks_catalog.json':tanks.sha256,
         'm81335_skins_catalog.json':skins35.sha256});
@@ -168,7 +173,7 @@ export class M7Assets extends M6Assets {
     };
     visit(value);
     const queue = [...images.values()];
-    await Promise.all(Array.from({length: Math.min(4, queue.length)}, async () => {
+    await Promise.all(Array.from({length: Math.min(12, queue.length)}, async () => {
       while (queue.length) {
         const asset = queue.shift();
         if (pin && !this.roboLazyPages.has(asset.url)) this.pinnedUrls.add(asset.url);
@@ -271,10 +276,15 @@ export class M7Assets extends M6Assets {
 
   async prepareScene(scene, accountId) {
     this.roboActive = false;
-    const prepared = await super.prepareScene(scene, accountId);
+    const preRobo = isPKMap(scene.mapId)
+      ? [this.loadRoboCatalog(), this.loadRoboExtensions()]
+      : [Promise.resolve(null), Promise.resolve(null)];
+    const [prepared, catalog, extensions] = await Promise.all([
+      super.prepareScene(scene, accountId),
+      ...preRobo,
+    ]);
     if (!prepared.supported || !isPKMap(scene.mapId)) return prepared;
     const generation = this.sceneGeneration;
-    const [catalog, extensions] = await Promise.all([this.loadRoboCatalog(), this.loadRoboExtensions()]);
     const maps = {...catalog.maps,...prepared.catalog.pkPresentation?.maps,...prepared.catalog.modePresentation?.maps,
       ...prepared.catalog.pvePresentation?.maps,...prepared.catalog.worldBossPresentation?.maps};
     const map = maps[String(scene.mapId)];
@@ -299,7 +309,7 @@ export class M7Assets extends M6Assets {
     let pveBossCatalog = null;
     if (Number(scene.roomType) === 4 && isPveMap(scene.mapId) || isWorldBossScene(scene)) {
       if (!this.pveBossCatalogTask) this.pveBossCatalogTask = (async () => {
-        const response = await fetch('./m81315_pve_hud_catalog.json', {cache: 'no-store'});
+        const response = await fetch('./m81315_pve_hud_catalog.json', {cache: 'default'});
         if (!response.ok) throw new Error('Không tải được thanh HP boss PvE gốc.');
         const value = await response.json();
         if (value.schemaVersion !== 1 || value.scope !== 'native-solo-pve-boss-hud'

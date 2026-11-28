@@ -109,7 +109,7 @@ export function mergeLocalPveSupport(catalog, extra, sourceHashes) {
 }
 
 async function loadLocalPveSupport(catalog, sourceHashes) {
-  const response=await fetch('./m81342_local_pve_catalog.json',{cache:'no-store'});
+  const response=await fetch('./m81342_local_pve_catalog.json',{cache:'default'});
   if(!response.ok)throw new Error('Không tải được danh mục quân hỗ trợ PvE.');
   return mergeLocalPveSupport(catalog,await response.json(),sourceHashes);
 }
@@ -178,7 +178,26 @@ export class M6Assets extends BattleAssets {
     const generation = this.catalogGeneration;
     if (!this.catalogPromise) {
       this.catalogPromise = (async () => {
-        const response = await fetch(this.catalogUrl, {cache: 'no-store'});
+        // Fetch primary catalog and all sidecar JSON catalogs concurrently to avoid waterfall stalls.
+        const [response, guild, pk, modeCat, deathCat, pve, tanks, boss, locale, skins, lac, skins34, skins35, timeFx, magnetoFx, levelLooks, localPveRes] = await Promise.all([
+          fetch(this.catalogUrl, {cache: 'default'}),
+          this.guildCatalogUrl ? loadNativeGuildCatalog(this.guildCatalogUrl) : null,
+          this.pkCatalogUrl ? loadPKCatalog(this.pkCatalogUrl) : null,
+          this.modeCatalogUrl ? loadModeCatalog(this.modeCatalogUrl) : null,
+          this.deathCatalogUrl ? loadDeathCatalog(this.deathCatalogUrl) : null,
+          this.pveCatalogUrl ? loadPveCatalog(this.pveCatalogUrl, {refresh}) : null,
+          this.tanksCatalogUrl ? loadM81319Tanks(this.tanksCatalogUrl, {refresh}) : null,
+          this.worldBossCatalogUrl ? loadWorldBossCatalog(this.worldBossCatalogUrl, {refresh}) : null,
+          loadM81331Locale(undefined, {refresh}),
+          this.pveCatalogUrl ? loadM81333Skins(undefined, {refresh}) : null,
+          this.pveCatalogUrl && this.tanksCatalogUrl ? loadM81333LacSkin(undefined, {refresh}) : null,
+          this.pveCatalogUrl && this.tanksCatalogUrl ? loadM81334Skins(undefined, {refresh}) : null,
+          this.pveCatalogUrl && this.tanksCatalogUrl ? loadM81335Skins(undefined, {refresh}) : null,
+          this.pveCatalogUrl && this.tanksCatalogUrl ? loadM81336TimegoddessFx(undefined, {refresh}) : null,
+          this.pveCatalogUrl && this.tanksCatalogUrl ? loadM81336MagnetoFx(undefined, {refresh}) : null,
+          this.pveCatalogUrl && this.tanksCatalogUrl ? loadM81338LevelLooks(undefined, {refresh}) : null,
+          this.pveCatalogUrl ? fetch('./m81342_local_pve_catalog.json', {cache: 'default'}) : null,
+        ]);
         if (!response.ok) throw new Error('Không tải được danh mục tài nguyên trận.');
         const bytes = await response.arrayBuffer();
         // Hash precisely the bytes this page parses. The runtime audit can
@@ -186,54 +205,43 @@ export class M6Assets extends BattleAssets {
         const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
           .map(value => value.toString(16).padStart(2, '0')).join('');
         const rawCatalog = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes));
-        const guild = this.guildCatalogUrl ? await loadNativeGuildCatalog(this.guildCatalogUrl) : null;
         if (guild) mergeNativeGuildCatalog(rawCatalog, guild.catalog, sha256);
-        const pk = this.pkCatalogUrl ? await loadPKCatalog(this.pkCatalogUrl) : null;
         if (pk) mergePKCatalog(rawCatalog, pk.catalog, sha256);
-        if(this.modeCatalogUrl)mergeModeCatalog(rawCatalog,await loadModeCatalog(this.modeCatalogUrl),sha256);
-        if(this.deathCatalogUrl)mergeDeathCatalog(rawCatalog,await loadDeathCatalog(this.deathCatalogUrl),sha256);
-        const pve=this.pveCatalogUrl?await loadPveCatalog(this.pveCatalogUrl,{refresh}):null;
-        if(pve)mergePveCatalog(rawCatalog,hydrateM6Catalog(pve.catalog),sha256);
-        const tanks=this.tanksCatalogUrl?await loadM81319Tanks(this.tanksCatalogUrl,{refresh}):null;
-        if(tanks)mergeM81319Tanks(rawCatalog,hydrateM6Catalog(structuredClone(tanks.catalog)),sha256);
-        const boss=this.worldBossCatalogUrl?await loadWorldBossCatalog(this.worldBossCatalogUrl,{refresh}):null;
-        if(boss)mergeWorldBossCatalog(rawCatalog,hydrateM6Catalog(boss.catalog),sha256);
+        if (modeCat) mergeModeCatalog(rawCatalog, modeCat, sha256);
+        if (deathCat) mergeDeathCatalog(rawCatalog, deathCat, sha256);
+        if (pve) mergePveCatalog(rawCatalog, hydrateM6Catalog(pve.catalog), sha256);
+        if (tanks) mergeM81319Tanks(rawCatalog, hydrateM6Catalog(structuredClone(tanks.catalog)), sha256);
+        if (boss) mergeWorldBossCatalog(rawCatalog, hydrateM6Catalog(boss.catalog), sha256);
         const catalog = hydrateM6Catalog(rawCatalog);
-        mergeM81331BattleLocale(catalog,await loadM81331Locale(undefined,{refresh}));
-        if(pve){
-          const skins=await loadM81333Skins(undefined,{refresh});
-          await mergeM81333BattleSkins(catalog,skins.catalog,sha256,pve.sha256);
-          if(tanks){
-            const lac=await loadM81333LacSkin(undefined,{refresh});
-            await mergeM81333LacBattle(catalog,hydrateM6Catalog(lac.catalog),{
-              'm6_asset_catalog.json':sha256,'m81314_assets_catalog.json':pve.sha256,'m81319_tanks_catalog.json':tanks.sha256});
-            const skins34=await loadM81334Skins(undefined,{refresh});
-            await mergeM81334Battle(catalog,hydrateM6Catalog(skins34.catalog),{
-              'm6_asset_catalog.json':sha256,'m81314_assets_catalog.json':pve.sha256,'m81319_tanks_catalog.json':tanks.sha256,
-              'm81333_skins_catalog.json':skins.sha256,'m81333_lac_skin_catalog.json':lac.sha256});
-            const skins35=await loadM81335Skins(undefined,{refresh});
-            await mergeM81335Battle(catalog,hydrateM6Catalog(skins35.catalog),{
-              'm6_asset_catalog.json':sha256,'m81314_assets_catalog.json':pve.sha256,'m81319_tanks_catalog.json':tanks.sha256,
-              'm81333_skins_catalog.json':skins.sha256,'m81333_lac_skin_catalog.json':lac.sha256,
-              'm81334_skins_catalog.json':skins34.sha256});
-            const timeFx=await loadM81336TimegoddessFx(undefined,{refresh});
-            await mergeM81336TimegoddessFx(catalog,timeFx.catalog,{
-              'm6_asset_catalog.json':sha256,'m81319_tanks_catalog.json':tanks.sha256,
-              'm81335_skins_catalog.json':skins35.sha256});
-            const magnetoFx=await loadM81336MagnetoFx(undefined,{refresh});
-            await mergeM81336MagnetoFx(catalog,magnetoFx.catalog,{
-              'm6_asset_catalog.json':sha256,'m81319_tanks_catalog.json':tanks.sha256,
-              'm81335_skins_catalog.json':skins35.sha256});
-            const levelLooks=await loadM81338LevelLooks(undefined,{refresh});
-            await mergeM81338LevelLooksBattle(catalog,levelLooks.catalog,{
-              'm6_asset_catalog.json':sha256,'m81319_tanks_catalog.json':tanks.sha256,
-              'm81335_skins_catalog.json':skins35.sha256,
-              'm81336_timegoddess_fx_catalog.json':timeFx.sha256,
-              'm81336_magneto_fx_catalog.json':magnetoFx.sha256});
+        mergeM81331BattleLocale(catalog, locale);
+        if (pve) {
+          await mergeM81333BattleSkins(catalog, skins.catalog, sha256, pve.sha256);
+          if (tanks) {
+            await mergeM81333LacBattle(catalog, hydrateM6Catalog(lac.catalog), {
+              'm6_asset_catalog.json': sha256, 'm81314_assets_catalog.json': pve.sha256, 'm81319_tanks_catalog.json': tanks.sha256});
+            await mergeM81334Battle(catalog, hydrateM6Catalog(skins34.catalog), {
+              'm6_asset_catalog.json': sha256, 'm81314_assets_catalog.json': pve.sha256, 'm81319_tanks_catalog.json': tanks.sha256,
+              'm81333_skins_catalog.json': skins.sha256, 'm81333_lac_skin_catalog.json': lac.sha256});
+            await mergeM81335Battle(catalog, hydrateM6Catalog(skins35.catalog), {
+              'm6_asset_catalog.json': sha256, 'm81314_assets_catalog.json': pve.sha256, 'm81319_tanks_catalog.json': tanks.sha256,
+              'm81333_skins_catalog.json': skins.sha256, 'm81333_lac_skin_catalog.json': lac.sha256,
+              'm81334_skins_catalog.json': skins34.sha256});
+            await mergeM81336TimegoddessFx(catalog, timeFx.catalog, {
+              'm6_asset_catalog.json': sha256, 'm81319_tanks_catalog.json': tanks.sha256,
+              'm81335_skins_catalog.json': skins35.sha256});
+            await mergeM81336MagnetoFx(catalog, magnetoFx.catalog, {
+              'm6_asset_catalog.json': sha256, 'm81319_tanks_catalog.json': tanks.sha256,
+              'm81335_skins_catalog.json': skins35.sha256});
+            await mergeM81338LevelLooksBattle(catalog, levelLooks.catalog, {
+              'm6_asset_catalog.json': sha256, 'm81319_tanks_catalog.json': tanks.sha256,
+              'm81335_skins_catalog.json': skins35.sha256,
+              'm81336_timegoddess_fx_catalog.json': timeFx.sha256,
+              'm81336_magneto_fx_catalog.json': magnetoFx.sha256});
           }
+          if (!localPveRes?.ok) throw new Error('Không tải được danh mục quân hỗ trợ PvE.');
+          mergeLocalPveSupport(catalog, await localPveRes.json(), {
+            'm6_asset_catalog.json': sha256, 'm81314_assets_catalog.json': pve.sha256});
         }
-        if(pve)await loadLocalPveSupport(catalog,{
-          'm6_asset_catalog.json':sha256,'m81314_assets_catalog.json':pve.sha256});
         Object.defineProperty(catalog, 'm6Hydrated', {value: true});
         if (generation === this.catalogGeneration) {
           this.catalog = catalog; this.catalogSha256 = sha256; this.catalogBytes = bytes.byteLength;
@@ -420,7 +428,7 @@ export class M6Assets extends BattleAssets {
   async loadLogicalResources(logicals, {strict = true} = {}) {
     const resources = [...new Set(logicals)].map(name => this.catalog.assets[name]).filter(Boolean);
     const queue = resources.slice();
-    await Promise.all(Array.from({length: Math.min(4, queue.length)}, async () => {
+    await Promise.all(Array.from({length: Math.min(12, queue.length)}, async () => {
       while (queue.length) {
         const resource = queue.shift(); this.activeLogical.add(resource.logical);
         // The four resources absent from the original source stay classified
@@ -439,14 +447,16 @@ export class M6Assets extends BattleAssets {
     const selected = sceneDependencies(catalog, scene, accountId);
     if (!selected.supported) return {...selected, catalog};
     this.pinnedUrls.add(selected.map.background.url);
-    await this.loadResource(selected.map.background, true);
+    const essentialTasks = [this.loadResource(selected.map.background, true)];
     if (selected.map.sky) {
       this.pinnedUrls.add(selected.map.sky.url);
-      await this.loadResource(selected.map.sky, true);
+      essentialTasks.push(this.loadResource(selected.map.sky, true));
     }
     for (const character of scene.characters) {
       const appearance = catalog.appearances[String(m81338VisualExternal(character,character.externalId))];
-      for (const part of [appearance?.body, appearance?.engine, appearance?.cannon]) await this.loadPart(part);
+      for (const part of [appearance?.body, appearance?.engine, appearance?.cannon]) {
+        if (part) essentialTasks.push(this.loadPart(part));
+      }
     }
     for (const manifest of selected.manifests) {
       for (const missing of manifest.missing || []) {
@@ -455,7 +465,7 @@ export class M6Assets extends BattleAssets {
     }
     const logicals = selected.manifests.flatMap(item => item.logicalResources || []);
     logicals.push(...Object.values(catalog.modePresentation?.resources||{}).map(row=>row.logical).filter(Boolean));
-    await this.loadLogicalResources(logicals);
+    await Promise.all([...essentialTasks, this.loadLogicalResources(logicals)]);
     this.loadDurationMs = performance.now() - begun;
     return {supported: true, map: selected.map, catalog, sceneId: scene.sceneId,
       graphicsWarmUrls:[...this.images.keys()],
