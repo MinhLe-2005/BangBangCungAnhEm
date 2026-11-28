@@ -192,6 +192,7 @@ export function createZingMatchmakingOverlay(ui) {
 
     matchFound = {
       mode,
+      isAutoMatch: Boolean(room?.auto_matched),
       humanCount,
       expiresAt: Date.now() + 29000,
       userReady: false,
@@ -241,8 +242,8 @@ export function createZingMatchmakingOverlay(ui) {
     const state = ui.state;
     const phase = state?.play?.phase;
     const room = state?.multiplayer?.room;
-    const rankedWaiting = Boolean(
-      state?.phase === 'ready' && phase === 'room' && room?.ranked && room?.auto_matched && room?.phase === 'waiting',
+    const matchWaiting = Boolean(
+      state?.phase === 'ready' && phase === 'room' && room?.auto_matched && room?.phase === 'waiting',
     );
 
     if (localSession && (!state || state.phase !== 'ready' || !['lobby', 'room'].includes(phase))) {
@@ -254,14 +255,15 @@ export function createZingMatchmakingOverlay(ui) {
     }
 
     const queue = state?.multiplayer?.queue;
-    const rankedActive = Boolean(state?.phase === 'ready' && phase === 'lobby' && queue?.active);
-    if (!rankedActive) rankedStartedAt = 0;
+    const queueActive = Boolean(state?.phase === 'ready' && phase === 'lobby' && queue?.active);
+    const queueMode = queue?.mode === 'casual' ? 'casual' : 'ranked';
+    if (!queueActive) rankedStartedAt = 0;
     else if (!rankedStartedAt) {
       rankedStartedAt = Date.now();
       lastBeepSec = -1;
     }
 
-    const visible = Boolean(localSession || rankedActive || rankedWaiting || matchFound);
+    const visible = Boolean(localSession || queueActive || matchWaiting || matchFound);
     root.hidden = !visible;
     if (!visible) {
       stopTicker();
@@ -269,8 +271,8 @@ export function createZingMatchmakingOverlay(ui) {
       return;
     }
 
-    // If transitioned into tank selection or exited ranked waiting while confirm dialog was open
-    if (matchFound && matchFound.mode === 'ranked' && !rankedWaiting && !rankedActive) {
+    // If transitioned into tank selection or exited waiting while confirm dialog was open
+    if (matchFound && matchFound.isAutoMatch && !matchWaiting && !queueActive) {
       resetMatchFound();
       if (!localSession) {
         root.hidden = true;
@@ -282,9 +284,9 @@ export function createZingMatchmakingOverlay(ui) {
     ensureTicker();
     const now = Date.now();
 
-    if (rankedWaiting && !matchFound) {
+    if (matchWaiting && !matchFound) {
       startMatchFound({
-        mode: 'ranked',
+        mode: room?.ranked ? 'ranked' : 'casual',
         room,
         onComplete: () => ui.run(() => ui.client.setReady(true)),
         onCancel: () => ui.run(() => ui.client.leaveRoom()),
@@ -292,7 +294,7 @@ export function createZingMatchmakingOverlay(ui) {
     }
 
     if (matchFound) {
-      if (rankedWaiting && room?.seats) {
+      if (matchWaiting && room?.seats) {
         const reqCount = matchFound.humanCount;
         for (let i = 0; i < reqCount; i++) {
           const id = slots[i].seatAccountId;
@@ -351,14 +353,14 @@ export function createZingMatchmakingOverlay(ui) {
           },
         });
       }
-    } else if (rankedActive) {
+    } else if (queueActive) {
       const elapsedSec = Math.floor((now - rankedStartedAt) / 1000);
       if (elapsedSec !== lastBeepSec) {
         lastBeepSec = elapsedSec;
         if (!ui.menuAudio?.muted) playMatchTick(740);
       }
       setText(searchTimer, formatMMSS(elapsedSec));
-      setText(searchEst, 'Đang chờ người chơi thật (1v1+)…');
+      setText(searchEst, queueMode === 'casual' ? 'Đấu thường · Đang chờ người chơi (1v1+)…' : 'Đấu Rank · Đang chờ người chơi thật (1v1+)…');
     }
   }
 

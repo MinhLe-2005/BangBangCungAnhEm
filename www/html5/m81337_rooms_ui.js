@@ -15,7 +15,8 @@ export function roomPerson(state,seat){
     tankId:seat.tank_id,tankLevel:seat.tank_level,externalId:seat.external_id,...native,camp:seat.camp,ready:seat.ready};
 }
 const onlineLabel=status=>({lobby:'Ở sảnh',waiting:'Trong phòng',selecting:'Chọn tank',battle:'Đang đấu',
-  rank_queue:'Tìm trận rank',rank_reserved:'Đang ghép rank'}[status]||'Đang bận');
+  rank_queue:'Tìm trận rank',rank_reserved:'Đang ghép rank',
+  casual_queue:'Tìm trận thường',casual_reserved:'Đang ghép trận'}[status]||'Đang bận');
 const uiBusy=ui=>ui.state?.phase!=='ready'||!!ui.state?.play.busy;
 export function roomAction(ui,roomId,operation){
   const generation=ui.client.generation,accountId=ui.state.accountId;

@@ -76,7 +76,7 @@ export class M81337Connection extends M81332Connection{
     return this.action('rooms-'+action,actionsPhases(action),(gate,generation)=>this.roomRequest(gate,generation,action,values));
   }
   async ensureRoomSupport(){if(!this.state.multiplayer.received)await this.roomCommand('status');}
-  requireNoRankQueue(){if(this.state.multiplayer.queue.active)throw new Error('Hủy tìm trận rank trước khi vào phòng thường.');}
+  requireNoRankQueue(){if(this.state.multiplayer.queue.active)throw new Error('Hủy tìm trận trước khi vào phòng khác.');}
   async createRoom(options){this.requireNoRankQueue();await this.ensureRoomSupport();return super.createRoom(options);}
   async quickJoinRoom(){this.requireNoRankQueue();await this.ensureRoomSupport();return super.quickJoinRoom();}
   async joinRoom(roomId){this.requireNoRankQueue();await this.ensureRoomSupport();return super.joinRoom(roomId);}
@@ -111,7 +111,8 @@ export class M81337Connection extends M81332Connection{
   inviteRoomPlayer(account_id,camp){this.currentManagedRoom();return this.roomCommand('invite',{account_id,camp});}
   acceptRoomInvitation(invite_id){this.requireNoRankQueue();return this.roomCommand('accept',{invite_id});}
   declineRoomInvitation(invite_id){return this.roomCommand('decline',{invite_id});}
-  async startRanked(){await this.ensureRoomSupport();return this.roomCommand('rank_queue');}
+  async startRanked(){await this.ensureRoomSupport();return this.roomCommand('rank_queue',{mode:'ranked'});}
+  async startCasualMatch(){await this.ensureRoomSupport();return this.roomCommand('rank_queue',{mode:'casual'});}
   cancelRanked(){return this.roomCommand('rank_cancel');}
   eventsCommand(action,values={}){
     return this.action('events-'+action,['lobby','room'],async(gate,generation)=>{

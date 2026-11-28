@@ -19,6 +19,8 @@ const ONLINE_STATUS_VI = {
   battle: 'Đang chiến đấu',
   rank_queue: 'Đang tìm trận Rank',
   rank_reserved: 'Đã ghép Rank',
+  casual_queue: 'Đang tìm trận Thường',
+  casual_reserved: 'Đã ghép trận Thường',
 };
 
 const ICON_URLS = {

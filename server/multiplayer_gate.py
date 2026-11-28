@@ -382,6 +382,22 @@ class MultiplayerGate:
 
     def _rank_group(self, group):
         try:
+            if group.get('mode') == 'casual':
+                import random
+                prepared = clean_state(self.state)
+                prepared['battle'] = prepared['room'] = None
+                prepared.pop('tank_selection', None)
+                setup = bot_setup.load_setup(self.db)
+                rng = random.SystemRandom()
+                choices = [m for m, ident in bot_setup.MODE_MAPS.items()
+                           if ident in bot_setup.BOT_MAPS and not m.startswith('test')]
+                setup = dict(setup, mode=rng.choice(choices) if choices else 'pk_robo', allies=[], enemies=[])
+                prepared['room'] = dict(room_id=1001, name='Đấu thường · Ghép nhanh', map_id=19, mode=3,
+                                        room_type=2, ranked=False, state=0, camp=1, ready=1, max_num=10, min_num=2, ob_num=0)
+                bot_setup.configure_room(prepared, self.db, setup=setup, rng=rng)
+                prepared['room'].update(ranked=False, room_type=2, name='Đấu thường · Ghép nhanh')
+                self._refresh_profile()
+                return self.hub.create_ranked(group['reservation_id'], prepared['room'], [])
             prepared = clean_state(self.state)
             prepared['battle'] = prepared['room'] = None
             prepared.pop('tank_selection', None)
@@ -552,7 +568,7 @@ class MultiplayerGate:
             try:
                 request = decode_request(payload)
                 self._register()
-                if request['action'] == 'rank_queue' and self.state.get('room') is None:
+                if request['action'] == 'rank_queue' and request.get('mode', 'ranked') == 'ranked' and self.state.get('room') is None:
                     with storage.connection(write=True) as opened:
                         self.state.update(ranked_matches.brief(opened, self.profile))
                 self._refresh_profile(freeze=request['action'] == 'rank_queue')

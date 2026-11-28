@@ -257,7 +257,7 @@ export function buildNativeHall(ui){
   ui.hallRefresh.append(element('span','Làm mới','m81337-card-caption'));
   ui.hallPageLabel=at(element('span',null,'m84-hall-page sr-only'),535,402,65,20);ui.hallPageLabel.setAttribute('aria-live','polite');
   ui.content.append(ui.hallPrev,ui.hallNext,ui.hallRefresh,ui.hallPageLabel,art(ui,'quickplay_bk_4',534,429));
-  ui.quickJoin=button(ui,'button_red_m','Gia nhập nhanh đội PK',()=>ui.run(()=>ui.client.quickJoinRoom()),
+  ui.quickJoin=button(ui,'button_red_m','Tìm trận thường',()=>ui.run(()=>ui.state.multiplayer?.queue.active?ui.client.cancelRanked():ui.client.startCasualMatch()),
     546,442,{testId:'m82-quick-join'});
   ui.quickJoin.append(art(ui,'word_quickplay_onlyfont_t',69,12));ui.content.append(ui.quickJoin,art(ui,'ico_pvp',581,451));
   ui.createButton=button(ui,'btn_create_team_t','Tạo đội PK',()=>ui.showCreateRoom(),527,499,{testId:'m81-open-create-room'});
@@ -276,7 +276,7 @@ export function updateNativeHall(ui){
   }
   ui.createButton.disabled=busy||queued;ui.findButton.disabled=busy||queued;
   ui.hallRefresh.disabled=busy;
-  ui.quickJoin.disabled=busy||queued||!isPKMode(p.setup?.mode);if(ui.createConfirm)ui.createConfirm.disabled=busy||queued;ui.hallSidebar?.update();
+  ui.quickJoin.disabled=busy||queued;if(ui.createConfirm)ui.createConfirm.disabled=busy||queued;ui.hallSidebar?.update();
   const pages=Math.max(1,Math.ceil(p.rooms.length/8));ui.hallPage=Math.max(0,Math.min(ui.hallPage,pages-1));
   const key=JSON.stringify([p.rooms,p.hallReceived,p.busy,queued,ui.hallPage]);if(key===ui.lastKey)return;ui.lastKey=key;
   ui.hallPrev.disabled=busy||ui.hallPage===0;ui.hallNext.disabled=busy||ui.hallPage+1>=pages;setText(ui.hallPageLabel,`Trang ${ui.hallPage+1}/${pages}`);

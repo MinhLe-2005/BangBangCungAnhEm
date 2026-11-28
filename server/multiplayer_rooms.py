@@ -40,7 +40,7 @@ _FIELDS = {
     'bot_policy': {'camp', 'bot_ai', 'revision'},
     'invite': {'account_id', 'camp', 'revision'},
     'accept': {'invite_id'}, 'decline': {'invite_id'},
-    'rank_queue': set(), 'rank_cancel': set(),
+    'rank_queue': {'mode'}, 'rank_cancel': set(),
 }
 
 
@@ -107,6 +107,8 @@ def validate_request(value):
     if action in ('accept', 'decline') and (not isinstance(value.get('invite_id'), str)
                                            or not _IDENTIFIER.fullmatch(value['invite_id'])):
         raise ValueError('Invitation ID is required')
+    if action == 'rank_queue' and 'mode' in value and value['mode'] not in ('ranked', 'casual'):
+        raise ValueError('Queue mode must be ranked or casual')
     return deepcopy(value)
 
 
@@ -180,10 +182,13 @@ class RoomHub:
 
     def _status(self, peer):
         profile = peer['profile_id']
-        if profile in self._reserved:
-            return 'rank_reserved'
-        if profile in self._queue:
-            return 'rank_queue'
+        reservation_id = self._reserved.get(profile)
+        if reservation_id is not None:
+            res = self._reservations.get(reservation_id)
+            return 'casual_reserved' if res and res.get('mode') == 'casual' else 'rank_reserved'
+        queued = self._queue.get(profile)
+        if queued is not None:
+            return 'casual_queue' if queued.get('mode') == 'casual' else 'rank_queue'
         room = self._rooms.get(self._membership.get(profile))
         return room['phase'] if room else peer['status']
 
@@ -617,13 +622,14 @@ class RoomHub:
         del self._invites[invite['invite_id']]
         self._emit(profile, 'invitation_changed', invite_id=invite['invite_id'])
 
-    def enqueue_rank(self, profile_id, generation):
+    def enqueue_rank(self, profile_id, generation, mode='ranked'):
         with self._guard:
             peer = self._peer(profile_id, generation)
+            mode = 'casual' if mode == 'casual' else 'ranked'
             if profile_id in self._queue or profile_id in self._reserved:
                 return
-            _need(self._available(peer), 'player_busy', 'Hãy rời phòng hoặc trận hiện tại trước khi tìm rank.')
-            self._queue[profile_id] = dict(profile_id=profile_id, generation=generation, queued=self._clock())
+            _need(self._available(peer), 'player_busy', 'Hãy rời phòng hoặc trận hiện tại trước khi tìm trận.')
+            self._queue[profile_id] = dict(profile_id=profile_id, generation=generation, mode=mode, queued=self._clock())
             self._emit(profile_id, 'queue_changed')
             self._presence()
 
@@ -663,23 +669,25 @@ class RoomHub:
             if profile_id is not None:
                 self._peer(profile_id, generation)
             pending = sorted(self._queue.values(), key=lambda e: (e['queued'], e['profile_id']))
-            proposed = [pending[i:i+2] for i in range(0, len(pending)-1, 2)]
             result = []
-            for entries in proposed:
-                coordinator = entries[0]['profile_id']
-                if profile_id is not None and coordinator != profile_id:
-                    continue
-                ident = 'rank-' + secrets.token_hex(12)
-                reservation = dict(reservation_id=ident, account_ids=[e['profile_id'] for e in entries],
-                                   coordinator_id=coordinator, solo=len(entries) == 1,
-                                   entries=deepcopy(entries), created=self._clock())
-                self._reservations[ident] = reservation
-                for entry in entries:
-                    account = entry['profile_id']
-                    self._queue.pop(account, None)
-                    self._reserved[account] = ident
-                    self._emit(account, 'queue_changed')
-                result.append({k: deepcopy(v) for k, v in reservation.items() if k != 'entries'})
+            for mode in ('ranked', 'casual'):
+                pool = [e for e in pending if e.get('mode', 'ranked') == mode]
+                proposed = [pool[i:i+2] for i in range(0, len(pool)-1, 2)]
+                for entries in proposed:
+                    coordinator = entries[0]['profile_id']
+                    if profile_id is not None and coordinator != profile_id:
+                        continue
+                    ident = ('casual-' if mode == 'casual' else 'rank-') + secrets.token_hex(12)
+                    reservation = dict(reservation_id=ident, mode=mode, account_ids=[e['profile_id'] for e in entries],
+                                       coordinator_id=coordinator, solo=len(entries) == 1,
+                                       entries=deepcopy(entries), created=self._clock())
+                    self._reservations[ident] = reservation
+                    for entry in entries:
+                        account = entry['profile_id']
+                        self._queue.pop(account, None)
+                        self._reserved[account] = ident
+                        self._emit(account, 'queue_changed')
+                    result.append({k: deepcopy(v) for k, v in reservation.items() if k != 'entries'})
             if result:
                 self._presence()
             return result
@@ -687,12 +695,13 @@ class RoomHub:
     def create_ranked(self, reservation_id, config, bots=()):
         with self._guard:
             reservation = self._reservations.get(reservation_id)
-            _need(reservation is not None, 'reservation_expired', 'Lượt ghép rank đã thay đổi.')
+            _need(reservation is not None, 'reservation_expired', 'Lượt ghép trận đã thay đổi.')
             peers = [self._peer(e['profile_id'], e['generation']) for e in reservation['entries']]
             _need(all(self._reserved.get(p['profile_id']) == reservation_id
                       and p['profile_id'] not in self._membership for p in peers),
-                  'reservation_expired', 'Người chơi đã đổi trạng thái ghép rank.')
-            room = self._new_room(config, ranked=True, auto_matched=True)
+                  'reservation_expired', 'Người chơi đã đổi trạng thái ghép trận.')
+            is_ranked = reservation.get('mode', 'ranked') == 'ranked'
+            room = self._new_room(config, ranked=is_ranked, auto_matched=True)
             room['owner_id'] = peers[0]['profile_id']
             for index, peer in enumerate(peers):
                 slot = 0 if index == 0 else 5
@@ -704,7 +713,7 @@ class RoomHub:
                 self._reserved.pop(profile, None)
                 self._emit(profile, 'queue_changed')
             del self._reservations[reservation_id]
-            self._changed(room, 'rank_matched', room['owner_id'])
+            self._changed(room, 'rank_matched' if is_ranked else 'casual_matched', room['owner_id'])
             return self._public_room(room)
 
     def release_rank_group(self, reservation_id):
@@ -1070,8 +1079,14 @@ class RoomHub:
                     ('invite_id', 'room_id', 'code', 'from_id', 'from_name', 'camp', 'expires_at_ms')}
                    for inv in self._invites.values() if inv['to_id'] == profile and inv['to_generation'] == peer['generation']]
         queued = self._queue.get(profile)
-        reserved = profile in self._reserved
-        queue = dict(active=bool(queued or reserved), status='reserved' if reserved else 'waiting' if queued else 'idle',
+        reservation_id = self._reserved.get(profile)
+        reserved = reservation_id is not None
+        queue_mode = (queued.get('mode', 'ranked') if queued
+                      else (self._reservations.get(reservation_id) or {}).get('mode', 'ranked') if reserved
+                      else 'ranked')
+        queue = dict(active=bool(queued or reserved),
+                     status='reserved' if reserved else 'waiting' if queued else 'idle',
+                     mode=queue_mode,
                      wait_remaining_ms=max(0, int((self.rank_wait - (self._clock() - queued['queued'])) * 1000)) if queued else 0)
         result = dict(v=VERSION, request_id=request_id, action=action, ok=bool(ok), room=self._public_room(room),
                       online=online, invites=invites, queue=queue, server_time_ms=int(self._wall() * 1000))
@@ -1127,7 +1142,7 @@ class RoomHub:
                 elif action in ('accept', 'decline'):
                     self._invitation_action(profile_id, generation, request)
                 elif action == 'rank_queue':
-                    self.enqueue_rank(profile_id, generation)
+                    self.enqueue_rank(profile_id, generation, request.get('mode', 'ranked'))
                 elif action == 'rank_cancel':
                     self.cancel_rank(profile_id, generation)
             except RoomError as exc:

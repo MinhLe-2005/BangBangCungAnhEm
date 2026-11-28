@@ -39,6 +39,7 @@ export function encodeRoomsRequest(action,request_id,values={}){
     if(action==='add_bot'){need(integer(values.level,6)&&values.level>=1);data.level=values.level;}
     if(action==='bot_policy'){need(ai(values.bot_ai));data.bot_ai=values.bot_ai;}
   }else if(action==='ready'){need(typeof values.ready==='boolean');data.ready=values.ready;}
+  else if(action==='rank_queue'&&values.mode!==undefined){need(['ranked','casual'].includes(values.mode));data.mode=values.mode;}
   return encodeFrame(ROOMS_REQUEST,new Writer().string(JSON.stringify(data)).finish());
 }
 
@@ -85,13 +86,14 @@ export function decodeRoomsPacket({msgId,payload}){
     &&Array.isArray(value.invites)&&value.invites.length<=100&&value.invites.every(validInvite)
     &&new Set(value.invites.map(row=>row.invite_id)).size===value.invites.length
     &&object(value.queue)&&typeof value.queue.active==='boolean'
-    &&['idle','waiting','reserved'].includes(value.queue.status)&&integer(value.queue.wait_remaining_ms,3600000));
+    &&['idle','waiting','reserved'].includes(value.queue.status)&&integer(value.queue.wait_remaining_ms,3600000)
+    &&(value.queue.mode===undefined||['ranked','casual'].includes(value.queue.mode)));
   if(!value.ok)need(object(value.error)&&text(value.error.code,100)&&text(value.error.message,2000));
   return {msgId,type:'multiplayerRooms',rooms:value};
 }
 
 export function createRoomsState(){return {revision:0,received:false,serverTimeMs:0,clockOffset:0,receivedAt:0,
-  room:null,online:[],invites:[],queue:{active:false,status:'idle',wait_remaining_ms:0}};}
+  room:null,online:[],invites:[],queue:{active:false,status:'idle',mode:'ranked',wait_remaining_ms:0}};}
 export function applyRoomsReply(state,value,now=Date.now()){
   const same=state.room&&value.room&&state.room.room_id===value.room.room_id;
   const room=same&&value.room.revision<state.room.revision?state.room:structuredClone(value.room);
