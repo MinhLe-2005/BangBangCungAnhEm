@@ -162,24 +162,23 @@ export function createZingMatchmakingOverlay(ui) {
 
     const myAccount = ui.state?.accountId;
     const myAvatarId = ui.state?.meta?.character?.avatarId || 2801001;
-    const orderedSeats = [];
+    const humanSeats = [];
     if (room?.seats) {
-      const selfSeat = room.seats.find(s => s && s.account_id === myAccount);
+      const selfSeat = room.seats.find(s => s && s.kind === 'human' && s.account_id === myAccount);
       const otherHumans = room.seats.filter(s => s && s.kind === 'human' && s.account_id !== myAccount);
-      const botSeats = room.seats.filter(s => s && s.kind === 'bot');
-      if (selfSeat) orderedSeats.push(selfSeat);
-      orderedSeats.push(...otherHumans, ...botSeats);
+      if (selfSeat) humanSeats.push(selfSeat);
+      humanSeats.push(...otherHumans);
     }
-
-    const humanCount = room?.seats ? room.seats.filter(s => s && s.kind === 'human').length : 1;
+    const humanCount = Math.max(2, humanSeats.length);
+    confirmCountLabel.textContent = `0/${humanCount} đã sẵn sàng`;
 
     for (let i = 0; i < 10; i++) {
-      const seat = orderedSeats[i];
+      const visibleSlot = i < humanCount;
+      slots[i].slot.hidden = !visibleSlot;
+      const seat = humanSeats[i];
       slots[i].seatAccountId = seat?.account_id || 0;
-      if (i === 0) {
-        slots[i].img.src = resolveAvatarUrl(ui, seat?.avatar_id || myAvatarId, 0);
-      } else {
-        slots[i].img.src = resolveAvatarUrl(ui, seat?.avatar_id, i);
+      if (visibleSlot) {
+        slots[i].img.src = i === 0 ? resolveAvatarUrl(ui, seat?.avatar_id || myAvatarId, 0) : resolveAvatarUrl(ui, seat?.avatar_id, i);
       }
       slots[i].ready = false;
       slots[i].slot.classList.remove('ready');
@@ -192,7 +191,6 @@ export function createZingMatchmakingOverlay(ui) {
       expiresAt: Date.now() + 29000,
       userReady: false,
       readyCount: 0,
-      botsReady: 0,
       botTimers: [],
       onComplete,
       onCancel,
@@ -213,46 +211,13 @@ export function createZingMatchmakingOverlay(ui) {
     slots[0].ready = true;
     slots[0].slot.classList.add('ready');
     slots[0].check.style.display = 'block';
-    matchFound.readyCount = 1;
-    confirmCountLabel.textContent = '1/10 đã sắp xếp';
+    const checkedNow = slots.slice(0, matchFound.humanCount).filter(s => s.ready).length;
+    matchFound.readyCount = checkedNow;
+    confirmCountLabel.textContent = checkedNow >= matchFound.humanCount
+      ? `${checkedNow}/${matchFound.humanCount} ĐÃ SẴN SÀNG! VÀO TRẬN...`
+      : `${checkedNow}/${matchFound.humanCount} đã sẵn sàng`;
     if (!ui.menuAudio?.muted) playMatchTick(980, 0.15, 0.08);
-
-    // If multi-human ranked match, send ready to server right away so peers see it
-    if (matchFound.mode === 'ranked' && matchFound.humanCount > 1) {
-      matchFound.onComplete?.();
-    }
-
-    const botDelays = [140, 290, 440, 610, 780, 950, 1120, 1300, 1480];
-    const startIdx = matchFound.humanCount > 1 ? matchFound.humanCount : 1;
-    const totalBots = 10 - startIdx;
-    for (let b = 0; b < totalBots; b++) {
-      const slotIdx = startIdx + b;
-      const t = setTimeout(() => {
-        if (!matchFound || !matchFound.userReady) return;
-        slots[slotIdx].ready = true;
-        slots[slotIdx].slot.classList.add('ready');
-        slots[slotIdx].check.style.display = 'block';
-        matchFound.botsReady++;
-        const checkedTotal = slots.filter(s => s.ready).length;
-        matchFound.readyCount = checkedTotal;
-
-        if (checkedTotal >= 10) {
-          confirmCountLabel.textContent = '10/10 ĐÃ SẴN SÀNG! VÀO TRẬN...';
-          if (!ui.menuAudio?.muted) playMatchTick(1160, 0.2, 0.22);
-          if (matchFound.humanCount <= 1) {
-            setTimeout(() => {
-              const cb = matchFound?.onComplete;
-              if (matchFound?.mode !== 'ranked') resetMatchFound();
-              cb?.();
-            }, 450);
-          }
-        } else {
-          confirmCountLabel.textContent = `${checkedTotal}/10 đã sắp xếp`;
-          if (!ui.menuAudio?.muted) playMatchTick(720 + checkedTotal * 36, 0.07, 0.03);
-        }
-      }, botDelays[b % botDelays.length]);
-      matchFound.botTimers.push(t);
-    }
+    matchFound.onComplete?.();
   });
 
   function stopTicker() {
@@ -272,7 +237,7 @@ export function createZingMatchmakingOverlay(ui) {
     const phase = state?.play?.phase;
     const room = state?.multiplayer?.room;
     const rankedWaiting = Boolean(
-      state?.phase === 'ready' && phase === 'room' && room?.ranked && room?.phase === 'waiting',
+      state?.phase === 'ready' && phase === 'room' && room?.ranked && room?.auto_matched && room?.phase === 'waiting',
     );
 
     if (localSession && (!state || state.phase !== 'ready' || !['lobby', 'room'].includes(phase))) {
@@ -322,9 +287,9 @@ export function createZingMatchmakingOverlay(ui) {
     }
 
     if (matchFound) {
-      // Sync live human readiness for multi-human ranked games
-      if (rankedWaiting && room?.seats && matchFound.humanCount > 1) {
-        for (let i = 0; i < 10; i++) {
+      if (rankedWaiting && room?.seats) {
+        const reqCount = matchFound.humanCount;
+        for (let i = 0; i < reqCount; i++) {
           const id = slots[i].seatAccountId;
           if (!id) continue;
           const seat = room.seats.find(s => s && s.account_id === id);
@@ -334,10 +299,10 @@ export function createZingMatchmakingOverlay(ui) {
             slots[i].check.style.display = 'block';
           }
         }
-        const totalChecked = slots.filter(s => s.ready).length;
-        confirmCountLabel.textContent = totalChecked >= 10
-          ? '10/10 ĐÃ SẴN SÀNG! VÀO TRẬN...'
-          : `${totalChecked}/10 đã sắp xếp`;
+        const totalChecked = slots.slice(0, reqCount).filter(s => s.ready).length;
+        confirmCountLabel.textContent = totalChecked >= reqCount
+          ? `${totalChecked}/${reqCount} ĐÃ SẴN SÀNG! VÀO TRẬN...`
+          : `${totalChecked}/${reqCount} đã sẵn sàng`;
       }
 
       const secLeft = Math.max(0, Math.ceil((matchFound.expiresAt - now) / 1000));
@@ -388,7 +353,7 @@ export function createZingMatchmakingOverlay(ui) {
         if (!ui.menuAudio?.muted) playMatchTick(740);
       }
       setText(searchTimer, formatMMSS(elapsedSec));
-      setText(searchEst, 'Dự kiến: 05:00');
+      setText(searchEst, 'Đang chờ người chơi thật (1v1+)…');
     }
   }
 

@@ -17,7 +17,7 @@ import {BATTLE_MAPS as PK_MAPS,isBattleMode as isPKMode,battleMapName as pkMapNa
 import {M81314Pve} from './m81314_pve.js';
 import {M81330WorldBoss} from './m81330_worldboss_ui.js';
 import {isWorldBossScene} from './m81330_protocol.js';
-import {BOT_AI_OPTIONS,createRoomInvitationBanner} from './m81337_rooms_ui.js';
+import {createRoomInvitationBanner} from './m81337_rooms_ui.js';
 import {createZingMatchmakingOverlay} from './m8_zing_matchmaking.js';
 import {liveChat} from './m8_live_chat.js';
 import {LOBBY_EVENT_BUTTONS,openEventsDialog,openOnlineFriendsDialog} from './m8_events.js';
@@ -466,9 +466,9 @@ export class M8UI {
     const shade=place(element('div',null,'m81-create-shade'),0,0,1018,618);this.createShade=shade;
     for(const child of this.content.children)child.inert=true;
     const close=()=>{if(this.state?.play.busy)return;shade.remove();this.createShade=null;for(const child of this.content.children)child.inert=false;this.createButton.focus();};
-    const panel=createNativePanel({assets:{...this.assets.ui.assets,...this.assets.panels.assets},width:516,height:552,kind:'box1',state:'CONFIRM',
+    const panel=createNativePanel({assets:{...this.assets.ui.assets,...this.assets.panels.assets},width:516,height:420,kind:'box1',state:'CONFIRM',
       close:{asset:'public.close',x:462,y:15,label:'Đóng'},onClose:close});
-    place(panel.root,251,33,516,552);shade.append(panel.root);shade.setAttribute('role','dialog');shade.setAttribute('aria-modal','true');shade.setAttribute('aria-label','Tạo đội');
+    place(panel.root,251,90,516,420);shade.append(panel.root);shade.setAttribute('role','dialog');shade.setAttribute('aria-modal','true');shade.setAttribute('aria-label','Tạo đội');
     const title=this.assets.get('hall.title_createroom_t');panel.content.append(place(assetImage(title,''),(516-title.width)/2,18));
     const setup=this.state.play.setup;
     const defaultName=`Room của ${this.state.meta?.character?.name||'Chiến Binh'}`;
@@ -492,25 +492,12 @@ export class M8UI {
     const btnFree=actionButton('ĐẤU TỰ DO',()=>{playMode='free';syncPlayMode();},{className:'m8-bangbang-mode-pill'});
     if(isRankedHall)modeRow.append(btnRandom); else modeRow.append(btnRandom,btnFree);
 
-    this.pkMapSelect=selectInput(PK_MAPS.map(map=>({value:map.mode,label:`${map.group} · ${map.name}`})),isPKMode(setup?.mode)?setup.mode:'pk_robo');
+    const mapOptions=(isRankedHall?PK_MAPS.filter(m=>m.mode!=='test_desert'):PK_MAPS).map(map=>({value:map.mode,label:`${map.group} · ${map.name}`}));
+    const defaultMode=(isRankedHall&&setup?.mode==='test_desert')?'pk_robo':(isPKMode(setup?.mode)?setup.mode:'pk_robo');
+    this.pkMapSelect=selectInput(mapOptions,defaultMode);
     this.pkMapSelect.dataset.testid='m89-pk-map';
-    this.allies=selectInput(Array.from({length:5},(_,i)=>({value:i,label:String(i)})),setup?.allies?.length??4);
-    this.enemies=selectInput(Array.from({length:6},(_,i)=>({value:i,label:String(i)})),setup?.enemies?.length??5);
-    this.botLevel=selectInput(Array.from({length:6},(_,i)=>({value:i+1,label:String(i+1)})),setup?.enemies?.[0]||5);
-    this.allies.dataset.testid='m8-allies';this.enemies.dataset.testid='m8-enemies';this.botLevel.dataset.testid='m8-bot-level';
-    this.botGuild=selectInput([{value:'0',label:'Không'},{value:'1',label:'Có · cấp tối đa'}],setup?.bot_guild?'1':'0');
-    this.botGuild.title='1 kỹ năng chủ động và 4 kỹ năng bị động cấp tối đa, chọn theo vai trò tank.';
-    this.botMilitary=selectInput([{value:'0',label:'Không'},{value:'1',label:'Có · cấp tối đa'}],setup?.bot_military?'1':'0');
-    this.botMilitary.dataset.testid='m81340-bot-military';
-    this.botCrystals=selectInput([{value:'0',label:'Không'},{value:'1',label:'Có · đủ 30 ngọc Lv5'}],setup?.bot_crystals?'1':'0');
-    this.botAI=selectInput(BOT_AI_OPTIONS,setup?.bot_ai_allies||setup?.bot_ai||'legacy');
-    this.botAIEnemies=selectInput(BOT_AI_OPTIONS,setup?.bot_ai_enemies||setup?.bot_ai||'legacy');
-    this.botAI.dataset.testid='m81324-bot-ai';
-    this.botAIEnemies.dataset.testid='m81337-bot-ai-enemies';
-    this.botGuild.dataset.testid='m811-bot-guild';this.botCrystals.dataset.testid='m811-bot-crystals';
-    const form=place(element('div',null,'m81-create-form m811-create-form m81337-create-form'),32,62,452,424);
+    const form=place(element('div',null,'m81-create-form m811-create-form m81337-create-form'),32,62,452,290);
     const modeNote=note('');modeNote.setAttribute('role','status');
-    const normalBots={allies:this.allies.value,enemies:this.enemies.value,level:this.botLevel.value};
     let training=false;
     const syncPlayMode=()=>{
       btnRandom.classList.toggle('is-active',playMode==='random');
@@ -522,37 +509,26 @@ export class M8UI {
       }
     };
     const syncMode=()=>{
-      const next=this.pkMapSelect.value==='test_desert';
-      if(next&&!training){normalBots.allies=this.allies.value;normalBots.enemies=this.enemies.value;normalBots.level=this.botLevel.value;}
-      if(next){this.allies.value='0';this.enemies.value='5';this.botLevel.value='6';}
-      else if(training){this.allies.value=normalBots.allies;this.enemies.value=normalBots.enemies;this.botLevel.value=normalBots.level;}
-      training=next;
-      for(const select of [this.allies,this.enemies,this.botLevel,this.botAI,this.botAIEnemies])select.disabled=training;
-      setText(modeNote,isRankedHall?'Tạo phòng đội Rank 5v5. Mời bạn bè hoặc dùng Tìm đội để ghép tổ đội.'
-        :training?'5 tank Lv6 đứng yên, hồi sinh sau 5 giây. Không giới hạn giờ. Quân hàm, Guild và ngọc chọn riêng.'
-        :'Chọn bot riêng cho mỗi phe. Để 0 bot cả hai bên nếu chơi toàn người; mời bạn hoặc nhập mã phòng.');
+      training=this.pkMapSelect.value==='test_desert';
+      setText(modeNote,isRankedHall?'Tạo phòng đội Rank Người vs Người (1v1–5v5, không bot). Mời bạn bè hoặc dùng Tìm đội để vào phòng.'
+        :training?'Chế độ tập luyện solo: 5 bia tank Lv6 đứng yên để thử kỹ năng. Không giới hạn thời gian.'
+        :'Đấu Người vs Người (1v1–5v5, không bot). Tạo phòng xong có thể đổi phe, khóa mật mã hoặc mời bạn vào cùng.');
     };
     this.pkMapSelect.addEventListener('change',syncMode);syncPlayMode();syncMode();
     const topPair=element('div',null,'m81337-create-pair');
     topPair.append(field('TÊN ROOM',this.roomNameInput),field('MẬT MÃ',passRow));
-    const counts=element('div',null,'m81337-create-pair'),policies=element('div',null,'m81337-create-pair');
-    counts.append(field('Số bot cùng đội',this.allies),field('Số bot đối thủ',this.enemies));
-    policies.append(field('Loại bot cùng đội',this.botAI),field('Loại bot đối thủ',this.botAIEnemies));
-    const levels=element('div',null,'m81337-create-pair'),equipment=element('div',null,'m81337-create-pair');
-    levels.append(field('Cấp tank của bot',this.botLevel),field('Quân hàm của bot',this.botMilitary));
-    equipment.append(field('Guild: 1 chủ động, 4 bị động',this.botGuild),field('Ngọc đề cử của bot',this.botCrystals));
-    form.append(topPair,field('CHỌN CHẾ ĐỘ',modeRow),field('Chế độ và bản đồ',this.pkMapSelect),counts,policies,levels,equipment,modeNote);
+    form.append(topPair,field('CHỌN CHẾ ĐỘ',modeRow),field('Chế độ và bản đồ',this.pkMapSelect),modeNote);
     this.createConfirm=this.imageButton('flow.button_window_green','Tạo Room',()=>this.run(async()=>{
       const generation=this.client.generation,accountId=this.state.accountId,token=this.screenToken;
-      const saved=await this.client.saveBotSetup({mode:this.pkMapSelect.value,allies:Array(Number(this.allies.value)).fill(Number(this.botLevel.value)),
-        enemies:Array(Number(this.enemies.value)).fill(Number(this.botLevel.value)),quanvu_execute_hint:!!this.state.play.setup?.quanvu_execute_hint,
-        bot_guild:this.botGuild.value==='1',bot_crystals:this.botCrystals.value==='1',bot_military:this.botMilitary.value==='1',bot_ai:training?'legacy':this.botAI.value,
-        bot_ai_allies:training?'legacy':this.botAI.value,bot_ai_enemies:training?'legacy':this.botAIEnemies.value});
+      const saved=await this.client.saveBotSetup({mode:this.pkMapSelect.value,allies:[],
+        enemies:training?[6,6,6,6,6]:[],quanvu_execute_hint:!!this.state.play.setup?.quanvu_execute_hint,
+        bot_guild:false,bot_crystals:false,bot_military:false,bot_ai:'legacy',
+        bot_ai_allies:'legacy',bot_ai_enemies:'legacy'});
       if(saved===null||generation!==this.client.generation||accountId!==this.state.accountId||token!==this.screenToken||this.createShade!==shade||this.state.phase!=='ready'||this.state.play.phase!=='lobby')return;
       const roomName=this.roomNameInput.value.trim()||defaultName;
       const password=this.roomPassCheck.checked?this.roomPassInput.value.replace(/\D/g,''):'';
       await this.client.createRoom({roomType:isRankedHall?9:1,name:roomName,password});
-    }),185,495,{width:146,height:42,className:'m8-zing-create-confirm',testId:'m8-create-room'});
+    }),185,362,{width:146,height:42,className:'m8-zing-create-confirm',testId:'m8-create-room'});
     this.createConfirm.append(zingImg(ZING_UI_REZ.wordCreateRoom,'m8-zing-create-word'));
     panel.content.append(form,this.createConfirm);
     shade.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();close();}});this.content.append(shade);this.roomNameInput.focus();

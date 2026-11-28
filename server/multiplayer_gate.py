@@ -283,10 +283,14 @@ class MultiplayerGate:
         setup = bot_setup.load_setup(self.db)
         if setup['mode'].startswith('test'):
             return False
+        setup = dict(setup, allies=[], enemies=[])
+        ranked = bool(payload is not None and len(payload) >= 1 and payload[0] == 9)
         s = clean_state(self.state)
         s['battle'] = None
-        s['room'] = dict(room_id=0, camp=1, ready=1, room_type=2, map_id=19, mode=3, state=0)
+        s['room'] = dict(room_id=0, camp=1, ready=1, room_type=9 if ranked else 2, map_id=19, mode=3, state=0, ranked=ranked)
         bot_setup.configure_room(s, self.db, setup=setup)
+        if ranked:
+            s['room'].update(ranked=True, room_type=9)
         if payload is not None:
             if len(payload) >= 10:
                 password = struct.unpack_from('<I', payload, 6)[0]
@@ -295,7 +299,7 @@ class MultiplayerGate:
             name, _ = self.wire.characters.read_string(payload, 10)
             if name.strip():
                 s['room']['name'] = name.strip()[:80]
-        self.hub.create(self.profile, self.generation, s['room'], s['bots'])
+        self.hub.create(self.profile, self.generation, s['room'], [])
         return True
 
     def _solo_pve_room_change(self, payload):
@@ -382,15 +386,11 @@ class MultiplayerGate:
             prepared.pop('tank_selection', None)
             if not ranked_matches.prepare_room(prepared, self.db):
                 raise ValueError('Không chuẩn bị được phòng rank.')
-            bots = prepared['bots']
-            if len(group['account_ids']) == 2:
-                removed = next(b for b in bots if b['side'] == 'enemies')
-                bots = [b for b in bots if b is not removed]
-            for bot in bots:
-                bot['rank_owner_id'] = self.profile
-            for key in ('rank_bot_roster', 'elo', 'elo_section', 'pre_elo_section', 'season_id'):
+            bots = []
+            for key in ('elo', 'elo_section', 'pre_elo_section', 'season_id'):
                 if key in prepared:
                     self.state[key] = deepcopy(prepared[key])
+            self.state.pop('rank_bot_roster', None)
             self._refresh_profile()
             room = self.hub.create_ranked(group['reservation_id'], prepared['room'], bots)
             frozen = self.hub.room_data(room['room_id'])
@@ -505,9 +505,9 @@ class MultiplayerGate:
                 left = next((e for e in events if e['kind'] == 'room_left'), {})
                 self._clear_local(reason=left.get('reason', 'left'), actor=left.get('actor_id'))
         elif room['phase'] == 'waiting' and not self.started_room:
-            if room['ranked']:
+            if room.get('auto_matched'):
                 humans = [s for s in room['seats'] if s and s['kind'] == 'human']
-                if humans and all(s['connected'] and s['ready'] for s in humans) and room['owner_id'] == self.profile:
+                if len(humans) >= 2 and all(s['connected'] and s['ready'] for s in humans) and room['owner_id'] == self.profile:
                     self.hub.begin_selection(self.profile, self.generation)
                     room = self._room()
             if room and room['phase'] == 'waiting':
@@ -614,7 +614,7 @@ class MultiplayerGate:
                             joined = True
                             break
                         except RoomError as exc:
-                            if exc.code not in ('room_full', 'room_missing', 'room_started'):
+                            if exc.code not in ('room_full', 'room_missing', 'room_started', 'wrong_password'):
                                 raise
                     if not joined and not self._create():
                         return False

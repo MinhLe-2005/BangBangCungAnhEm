@@ -295,28 +295,20 @@ def prepare_room(state, db, *, now=None, rng=None):
     with storage.connection(write=True) as rank_db:
         context = brief(rank_db, state['char_id'], now)
     setup = load_setup(db)
-    # Only this local room setup is changed. The saved unranked choice stays
-    # intact; configure_room freezes the selection and new-battle prepare_match
-    # copies it once. Restore/respawn never re-evaluates rank or next settings.
+    # Ranked matches are pure human-vs-human (0 bots). Preserve non-bot settlement.
     setup['bot_ai'] = ELITE if section(context['elo'])['type'] >= PRO_MIN_SECTION_TYPE else LEGACY
     setup['bot_ai_allies'] = setup['bot_ai_enemies'] = setup['bot_ai']
     setup['mode'] = rng.choice([mode for mode, ident in MODE_MAPS.items()
                                 if ident in BOT_MAPS and not mode.startswith('test')])
-    # Ranked is always5v5. Preserve the saved tank-level/loadout choices.
-    setup['allies'] = (setup['allies'] + [5] * 4)[:4]
-    setup['enemies'] = (setup['enemies'] + [5] * 5)[:5]
+    setup['allies'] = []
+    setup['enemies'] = []
     state['room'] = dict(room_id=1001, name='Đấu rank', map_id=19, mode=3, room_type=9,
                          state=0, camp=1, ready=1, max_num=10, min_num=2, ob_num=0)
     configure_room(state, db, setup=setup, rng=rng)
     state['room'].update(ranked=True, room_type=9, rank_season_id=context['season_id'])
     state.update(context)
-    rating = bot_rating(context['elo'])
-    with storage.connection(write=True) as rank_db:
-        profiles = _persistent_profiles(rank_db, state, state['bots'], rng)
-        profiles = [dict(bot, **_rank_fields(rank_db, context['season_id'], state['char_id'],
-                                           bot['rank_bot_id'], rating)) for bot in profiles]
-    state['rank_bot_roster'] = dict(version=BOT_PROFILE_VERSION, owner_id=state['char_id'], bots=profiles)
-    stable_room_roster(state)
+    state['bots'] = []
+    state.pop('rank_bot_roster', None)
     return True
 
 
@@ -372,7 +364,7 @@ def _settle(db, state, arena, now, *, player=None):
                    (after, outcome == 'win', outcome == 'loss', outcome == 'draw', int(now * 1000),
                     _json(_portrait(state)), season, _key(ident)))
         rank_result[str(ident)] = dict(old=before, new=after, section=section(after)['id'])
-        entries = _register_bots(db, season, state, bot_rating(before), now)
+        entries = _register_bots(db, season, state, bot_rating(before), now) if state.get('bots') else {}
         for bot in state.get('bots', []):
             actor = arena.actors.get(bot['object_id'])
             if (not bot.get('in_room', True) or bot.get('human') or not actor

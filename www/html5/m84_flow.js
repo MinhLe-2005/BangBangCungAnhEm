@@ -3,7 +3,7 @@ import {element,assetImage,textInput,setText} from './m8_ui_helpers.js';
 import {createNativePanel} from './m81_native_panel.js';
 import {isBattleMap as isPKMap,isBattleMode as isPKMode,battleMapName as pkMapName} from './m810_modes.js';
 import {ROOM_SIDEBAR_PLAYER_LAYOUT as SIDEBAR,roomOrnamentRect,roomNamePresentation,styleRoomPlayerName} from './m81330_room_layout.js';
-import {sharedWaitingRoom,roomPerson,roomCanStart,botAIName,roomAction,createRoomsOnlineList,createRoomPolicies} from './m81337_rooms_ui.js';
+import {sharedWaitingRoom,roomPerson,roomCanStart,roomAction,createRoomsOnlineList} from './m81337_rooms_ui.js';
 import {liveChat} from './m8_live_chat.js';
 
 // RoomFrame.FREE / FreePvePlayerFrame and SummerHallFrame. All mutations
@@ -257,17 +257,8 @@ export function buildNativeHall(ui){
   ui.hallRefresh.append(element('span','Làm mới','m81337-card-caption'));
   ui.hallPageLabel=at(element('span',null,'m84-hall-page sr-only'),535,402,65,20);ui.hallPageLabel.setAttribute('aria-live','polite');
   ui.content.append(ui.hallPrev,ui.hallNext,ui.hallRefresh,ui.hallPageLabel,art(ui,'quickplay_bk_4',534,429));
-  ui.quickJoin=button(ui,'button_red_m','Gia nhập nhanh đội PK',()=>{
-    if(ui.matchmaking){
-      return ui.matchmaking.runWithCountdown({
-        durationMs:1650,
-        badge:'ĐẤU TRƯỜNG PK · GIA NHẬP NHANH',
-        subtitle:'Đang dò tìm phòng đấu PK phù hợp…',
-        action:()=>ui.client.quickJoinRoom(),
-      });
-    }
-    return ui.run(()=>ui.client.quickJoinRoom());
-  },546,442,{testId:'m82-quick-join'});
+  ui.quickJoin=button(ui,'button_red_m','Gia nhập nhanh đội PK',()=>ui.run(()=>ui.client.quickJoinRoom()),
+    546,442,{testId:'m82-quick-join'});
   ui.quickJoin.append(art(ui,'word_quickplay_onlyfont_t',69,12));ui.content.append(ui.quickJoin,art(ui,'ico_pvp',581,451));
   ui.createButton=button(ui,'btn_create_team_t','Tạo đội PK',()=>ui.showCreateRoom(),527,499,{testId:'m81-open-create-room'});
   ui.findButton=button(ui,'btn_find_team_t','Tìm đội',()=>showFindRoom(ui),650,499,{testId:'m84-find-room'});
@@ -338,8 +329,6 @@ function createRoomCard(ui,person,slot,camp,selfCamp,seat=null){
   root.append(art(ui,camp===selfCamp?'pvp5v5_playerbox_blueteam':'pvp5v5_playerbox_redteam'),art(ui,'pvp5v5_playerbox'));
   if(!person){
     const a=get(ui,'avatar_card_waitplayer_t');root.append(art(ui,'avatar_card_waitplayer_t',(158-a.width)/2,(159-a.height)/2));root.setAttribute('aria-label',`Phe ${camp} · Vị trí trống`);
-    if(host){const add=button(ui,'button_2_s_blue','Thêm bot phe '+camp,roomAction(ui,managed.room_id,()=>ui.client.addRoomBot(camp)),35,120,{testId:`room-add-bot-${seat.slot}`});
-      add.append(element('span','+ Thêm bot','m81337-card-caption'));root.append(add);mutations.push(add);}
     return {root,mutations};
   }
   const own=person.accountId===ui.state.accountId,master=person.accountId===(managed?.owner_id||ui.state.flow.creatorAccountId);
@@ -381,7 +370,7 @@ function createRoomCard(ui,person,slot,camp,selfCamp,seat=null){
     const hand=button(ui,'button_interact','Tương tác',null,121,97);hand.setAttribute('aria-disabled','true');hand.title='Chưa có dữ liệu tương tác';root.append(hand);
     if(ui.state.flow.creatorAccountId===ui.state.accountId&&!own){const host=button(ui,'button_host','Chuyển chủ phòng',null,121,67);host.setAttribute('aria-disabled','true');root.append(host);}
   }
-  if(seat?.kind==='bot')root.append(label(botAIName(managed.bot_ai_camps[String(camp)]),9,137,83,18,'m81337-room-bot-label'));
+  if(seat?.kind==='bot')root.append(label('AI',9,137,83,18,'m81337-room-bot-label'));
   const ping=label('',95,137,58,18,'m84-room-ping');root.append(ping);
   return {root,person,portrait,ready,owner,ping,own,master,mutations};
 }
@@ -390,24 +379,12 @@ export function buildNativeRoom(ui){
   ui.roomClose=ui.imageButton('public.close','Rời phòng',()=>ui.run(()=>ui.client.leaveRoom()),978,15,{width:24,height:24,testId:'m81-room-close'});ui.content.append(ui.roomClose);
   ui.roomTitle=label('',425,22,168,24,'m84-room-title');ui.roomId=label('',103,55,76,22);
   ui.content.append(ui.roomTitle,art(ui,'title_teamnumber_t',35,54),art(ui,'label40x20',92,53),ui.roomId);
-  ui.roomPolicies=createRoomPolicies(ui);ui.roomCount=label('',650,55,141,22,'m81337-room-count');
-  ui.content.append(ui.roomPolicies.root,ui.roomCount);
+  ui.roomCount=label('',650,55,141,22,'m81337-room-count');
+  ui.content.append(ui.roomCount);
   ui.roomCards=at(element('section',null,'m84-room-roster'),0,0,808,399);ui.roomCards.setAttribute('aria-label','Đội hình hai phe');ui.content.append(ui.roomCards);
   ui.roomMap=at(assetImage(ui.assets.m3.maps[String(ui.state?.flow?.mapId)]?.preview,mapName(ui.state?.flow?.mapId)),509,433,168,100);ui.content.append(ui.roomMap,art(ui,'startgame_background_t',498,424));
   ui.readyButton=button(ui,'ready_button_t','Sẵn sàng',()=>ui.run(()=>{const self=ui.state.flow.roster.find(c=>c.accountId===ui.state.accountId);return ui.client.setReady(!self?.ready);}),688,440,{testId:'m8-ready'});
-  ui.startButton=button(ui,'startgame_button_t','Vào game',()=>{
-    if(ui.matchmaking){
-      const managed=sharedWaitingRoom(ui.state);
-      const durationMs=managed&&managed.human_count>1?1250:1900;
-      return ui.matchmaking.runWithCountdown({
-        durationMs,
-        badge:'PHÒNG ĐẤU PK · GHÉP ĐỘI',
-        subtitle:'Đang ghép đội hình 2 phe & kết nối chiến trường…',
-        action:()=>ui.client.startMatch(),
-      });
-    }
-    return ui.run(()=>ui.client.startMatch());
-  },688,440,{testId:'m8-start'});
+  ui.startButton=button(ui,'startgame_button_t','Vào game',()=>ui.run(()=>ui.client.startMatch()),688,440,{testId:'m8-start'});
   ui.ownerCancel=button(ui,'button_2_s_blue','Hủy sẵn sàng',()=>ui.run(()=>ui.client.setReady(false)),687,528,{testId:'m81-owner-cancel-ready'});
   ui.ownerCancel.append(label('Hủy sẵn sàng',0,2,86,22,'m84-cancel-label'));
   ui.changeCamp=button(ui,'button_2_blue','Đổi phe',()=>ui.run(()=>ui.client.changeRoomCamp()),595,404,{icon:'b2_changeteam_t',testId:'m82-change-camp'});
@@ -418,7 +395,7 @@ export function updateNativeRoom(ui){
   const self=roster.find(c=>c.accountId===s.accountId),selfCamp=self?.camp||1;
   const busy=!!s.play.busy||s.phase!=='ready',owner=(managed?.owner_id||s.flow.creatorAccountId)===s.accountId;
   setText(ui.roomTitle,mapName(s.flow.mapId));setText(ui.roomId,String(s.play.room?.roomId||s.flow.roomId||''));
-  ui.roomPolicies?.update();setText(ui.roomCount,managed?`${managed.human_count} người · ${managed.bot_count} bot`:'');
+  setText(ui.roomCount,managed?`${managed.ranked?'Rank · ':''}${managed.human_count}/10 người chơi`:'');
   ui.roomSidebar?.update();ui.changeCamp.disabled=busy||!isPKMap(s.flow.mapId);
   const preview=ui.assets.m3.maps[String(s.flow.mapId)]?.preview;
   if(preview&&ui.roomMap.getAttribute('src')!==preview.url)ui.roomMap.src=preview.url;
@@ -446,5 +423,5 @@ export function updateNativeRoom(ui){
   ui.readyButton.hidden=owner&&!!self?.ready;ui.startButton.hidden=!owner||!self?.ready;
   ui.ownerCancel.hidden=!owner||!self?.ready;ui.ownerCancel.disabled=busy;
   ui.roomClose.disabled=busy;ui.readyButton.disabled=busy;ui.startButton.disabled=busy||!self?.ready||!owner||!!managed&&!roomCanStart(managed);
-  ui.startButton.title=managed&&!roomCanStart(managed)?'Mỗi phe cần có người hoặc bot; mọi người chơi cần sẵn sàng.':'Bắt đầu chọn tank';
+  ui.startButton.title=managed&&!roomCanStart(managed)?'Mỗi phe cần ít nhất 1 người chơi thật; mọi thành viên cần Sẵn sàng.':'Bắt đầu chọn tank';
 }

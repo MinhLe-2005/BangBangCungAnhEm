@@ -238,7 +238,7 @@ class RoomHub:
     def _waiting(self, room, *, casual=False):
         _need(room['phase'] == 'waiting', 'room_started', 'Phòng đang chọn xe hoặc đang trong trận.')
         if casual:
-            _need(not room['ranked'], 'ranked_locked', 'Đội hình đấu rank do server ghép.')
+            _need(not room.get('auto_matched'), 'ranked_locked', 'Đội hình ghép tự động do server chia phe.')
 
     def _owner(self, profile, room):
         _need(profile == room['owner_id'], 'owner_required', 'Chỉ chủ phòng được thực hiện thao tác này.')
@@ -297,7 +297,7 @@ class RoomHub:
         return dict(kind='bot', slot=slot, camp=record['camp'], account_id=account,
                     public=public, private=record, ready=True, connected=True)
 
-    def _new_room(self, config, ranked=False):
+    def _new_room(self, config, ranked=False, auto_matched=False):
         _need(isinstance(config, dict) and _integer(config.get('map_id'), 1)
               and _integer(config.get('mode'), 1, 255), 'invalid_room', 'Cấu hình phòng chưa hợp lệ.')
         code = None
@@ -314,12 +314,13 @@ class RoomHub:
               'invalid_policy', 'Cần chọn AI bot cho cả hai phe.')
         policies = {str(k): v for k, v in policies.items()}
         _need(all(value in POLICIES for value in policies.values()), 'invalid_policy', 'AI bot không hợp lệ.')
+        is_ranked = bool(ranked or config.get('ranked') or int(config.get('room_type', 2)) == 9)
         copied = deepcopy(config)
         copied.update(room_id=code, code=str(code), name=str(config.get('name', 'Phòng chơi cùng'))[:80],
-                      room_type=9 if ranked else int(config.get('room_type', 2)), ranked=bool(ranked),
+                      room_type=9 if is_ranked else int(config.get('room_type', 2)), ranked=is_ranked,
                       bot_ai_camps=policies, max_num=10, min_num=2, ob_num=0)
         return dict(room_id=code, code=str(code), owner_id=0, revision=1, phase='waiting',
-                    ranked=bool(ranked), config=copied, seats=[None] * 10, locked=set(),
+                    ranked=is_ranked, auto_matched=bool(auto_matched), config=copied, seats=[None] * 10, locked=set(),
                     selection_deadline=None, selection_id=None, start_claim=None, runtime_ids=None)
 
     def _fill_bots(self, room, bots):
@@ -489,7 +490,7 @@ class RoomHub:
             self._leave_waiting(profile_id, room)
 
     def _leave_waiting(self, profile_id, room, reason='left'):
-        if room['ranked']:
+        if room.get('auto_matched'):
             self.close_room(room['room_id'], reason='rank_waiting_cancelled')
         else:
             self._leave(profile_id, room, reason)
@@ -575,12 +576,7 @@ class RoomHub:
                       'invalid_kick', 'Chỉ có thể mời người chơi khác ra khỏi phòng.')
                 self._leave(seat['account_id'], room, 'kicked', profile)
         elif action == 'add_bot':
-            slot = self._empty_slot(room, request['camp'])
-            _need(slot is not None, 'room_full', 'Phe này đã đủ 5 vị trí.')
-            _need(isinstance(bot, dict) and bot.get('tank_level') == request['level'],
-                  'bot_not_prepared', 'Server chưa chuẩn bị cấu hình bot.')
-            room['seats'][slot] = self._bot(room, bot, slot)
-            self._changed(room, 'bot_added', profile, reset_ready=True)
+            _need(False, 'bots_disabled', 'Chế độ đấu với người không sử dụng bot.')
         elif action == 'bot_policy':
             room['config']['bot_ai_camps'][str(request['camp'])] = request['bot_ai']
             self._changed(room, 'bot_policy', profile, reset_ready=True)
@@ -666,8 +662,6 @@ class RoomHub:
                 self._peer(profile_id, generation)
             pending = sorted(self._queue.values(), key=lambda e: (e['queued'], e['profile_id']))
             proposed = [pending[i:i+2] for i in range(0, len(pending)-1, 2)]
-            if len(pending) % 2 and self._clock() - pending[-1]['queued'] >= self.rank_wait:
-                proposed.append([pending[-1]])
             result = []
             for entries in proposed:
                 coordinator = entries[0]['profile_id']
@@ -696,12 +690,11 @@ class RoomHub:
             _need(all(self._reserved.get(p['profile_id']) == reservation_id
                       and p['profile_id'] not in self._membership for p in peers),
                   'reservation_expired', 'Người chơi đã đổi trạng thái ghép rank.')
-            room = self._new_room(config, ranked=True)
+            room = self._new_room(config, ranked=True, auto_matched=True)
             room['owner_id'] = peers[0]['profile_id']
             for index, peer in enumerate(peers):
                 slot = 0 if index == 0 else 5
                 room['seats'][slot] = self._human(peer, slot, False)
-            self._fill_bots(room, bots)
             self._rooms[room['room_id']] = room
             for peer in peers:
                 profile = peer['profile_id']
@@ -754,7 +747,7 @@ class RoomHub:
             self._waiting(room)
             humans = self._human_seats(room)
             _need(any(room['seats'][:5]) and any(room['seats'][5:]), 'empty_team',
-                  'Mỗi phe cần ít nhất một người hoặc bot để bắt đầu.')
+                  'Mỗi phe cần ít nhất 1 người chơi thật để bắt đầu.')
             _need(all(s['connected'] and s['ready'] for s in humans), 'players_not_ready',
                   'Hãy chờ tất cả người chơi sẵn sàng.')
             _need(type(seconds) in (int, float) and 1 <= seconds <= 60, 'invalid_deadline', 'Thời gian chọn xe không hợp lệ.')
@@ -880,6 +873,7 @@ class RoomHub:
         config = room['config']
         return dict(room_id=room['room_id'], code=room['code'], owner_id=room['owner_id'],
                     revision=room['revision'], phase=room['phase'], ranked=room['ranked'],
+                    auto_matched=bool(room.get('auto_matched')),
                     map_id=config['map_id'], mode=config['mode'], name=config['name'],
                     room_type=config['room_type'], bot_ai_camps=deepcopy(config['bot_ai_camps']),
                     seats=seats, human_count=sum(s['kind'] == 'human' for s in seats),

@@ -52,7 +52,7 @@ export function buildRankedPanel(ui,{button,art}){
   const helpBtn=element('button','? GIỚI THIỆU','m813-rank-help-btn');
   helpBtn.onclick=()=>{
     ui.confirm?.('Giới thiệu Đấu Xếp Hạng',
-      'Đấu Xếp Hạng 5v5 mùa giải 14 ngày.\nThắng +20 điểm, Bạc trở lên thua -10 điểm, Đồng thua không trừ điểm.\nTop 10 người chơi Kim Cương sẽ được phong Tổng Chỉ Huy!',
+      'Đấu Xếp Hạng Người vs Người (không bot), mùa giải 14 ngày.\nGhép từ 2 người thật trở lên (1v1–5v5). Thắng +20 điểm, Bạc trở lên thua -10 điểm, Đồng thua không trừ điểm.\nTop 10 người chơi Kim Cương sẽ được phong Tổng Chỉ Huy!',
       null,{cancel:false});
   };
 
