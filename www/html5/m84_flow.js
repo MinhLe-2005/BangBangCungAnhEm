@@ -118,9 +118,9 @@ function createChat(ui,isRoom){
   }
   root.append(log,at(scrollbar(ui,120,{onUp:()=>log.scrollBy?.(0,-48),onDown:()=>log.scrollBy?.(0,48)}),428,28));
 
-  const inputWrap=at(element('div',null,'m84-chat-input'),0,159,446,40);
-  inputWrap.append(art(ui,'chatbghead',6,-3),art(ui,'chatbgmid',116,-3,296,43),art(ui,'chatbgtail',412,-3),channelLabel);
-  const input=at(textInput('',{maxLength:120,placeholder:'Nhấn Enter để chat…'}),112,8,282,22);
+  const inputWrap=at(element('div',null,'m84-chat-input'),0,159,238,40);
+  inputWrap.append(art(ui,'chatbghead',2,-3),art(ui,'chatbgmid',112,-3,94,43),art(ui,'chatbgtail',206,-3),at(channelLabel,25,10,68,19));
+  const input=at(textInput('',{maxLength:120,placeholder:'Enter chat…'}),104,8,96,22);
   input.classList.add('m84-chat-live-input');
   input.setAttribute('aria-label','Nhập tin nhắn chat');
   const submitChat=()=>{
@@ -158,7 +158,7 @@ function createChat(ui,isRoom){
   };
   document.addEventListener('keydown',onDocKey);
 
-  const sendBtn=button(ui,'chat_enter','Gửi tin nhắn',submitChat,397,10,{width:29,height:19,className:'m84-chat-send-btn'});
+  const sendBtn=button(ui,'chat_enter','Gửi tin nhắn',submitChat,201,10,{width:29,height:19,className:'m84-chat-send-btn'});
   inputWrap.append(input,sendBtn);
   root.append(inputWrap);
 
@@ -235,7 +235,7 @@ export function buildNativeHall(ui){
     const selected=i===(ranked?2:1),enabled=i===1||i===2;
     const change=()=>{if(!enabled||ui.state.play.busy||selected)return;ui.hallKind=i===2?'ranked':'normal';ui.content.replaceChildren();buildNativeHall(ui);updateNativeHall(ui);};
     const icon=i===2&&selected?'icon_ladder_selected_t':key;
-    const b=button(ui,selected?'sort_selected':'sort_bk',text,enabled?change:null,22+[0,113,226,339][i],51,{icon,testId:i===2?'hall-ranked-tab':i===1?'hall-normal-tab':undefined});
+    const b=button(ui,selected?'sort_selected':'sort_bk',text,enabled?change:null,22+[0,113,226,339][i],46,{icon,testId:i===2?'hall-ranked-tab':i===1?'hall-normal-tab':undefined});
     b.setAttribute('aria-selected',String(selected));b.setAttribute('aria-disabled',String(!enabled));
     if(!enabled)b.title=text+' chưa mở trên máy chủ hiện tại';else ui.hallTabs.push(b);ui.content.append(b);
   }

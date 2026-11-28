@@ -1046,3 +1046,422 @@ body .m811-create-form select {
   font: 11px/1.35 Tahoma, Arial, sans-serif;
   color: #82b8dc;
 }
+
+/* 6. Bang Bang Summer Island Lobby (cf4vn Ocean Island Layout) */
+body:not([data-m8-battle="true"]) .m8-shell:not([data-screen="login"]) {
+  background: linear-gradient(180deg, #42b8f5 0%, #7ad8ff 36%, #1ea7eb 62%, #0868b5 100%) !important;
+}
+.m8-shell[data-screen="lobby"] .m8-stage,
+.m8-shell[data-screen="hall"] .m8-stage,
+.m8-shell[data-screen="room"] .m8-stage {
+  background: transparent;
+}
+.m8-shell[data-screen="lobby"] .m83-world-background {
+  background-size: cover !important;
+  background-position: center center !important;
+}
+.m8-island-stage {
+  position: absolute;
+  inset: 0;
+  width: 1000px;
+  height: 600px;
+}
+.m8-island-map {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1000px;
+  height: 600px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.m8-island-landmark {
+  position: absolute !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  min-height: 0 !important;
+  cursor: pointer;
+  overflow: visible !important;
+  z-index: 4;
+}
+.m8-island-landmark:hover { filter: none !important; }
+.m8-island-landmark:focus-visible { outline: 2px solid #ffe97d; border-radius: 14px; }
+.m8-island-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.m8-island-art.is-hover { opacity: 0; }
+.m8-island-landmark:hover .m8-island-art.is-hover,
+.m8-island-landmark:focus-visible .m8-island-art.is-hover {
+  opacity: 1;
+  transform: scale(1.03);
+}
+.m8-island-landmark:hover .m8-island-art.is-normal,
+.m8-island-landmark:focus-visible .m8-island-art.is-normal {
+  opacity: 0;
+}
+.m8-island-tag-img {
+  position: absolute;
+  pointer-events: none;
+  object-fit: contain;
+  z-index: 6;
+  filter: drop-shadow(0 2px 4px rgba(0, 26, 62, 0.72));
+  transition: transform 0.14s ease;
+}
+.m8-island-landmark:hover .m8-island-tag-img { transform: translateY(-2px) scale(1.05); }
+.m8-island-tag-pill {
+  position: absolute;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffd84a, #f28208);
+  border: 1.5px solid #fff8c7;
+  color: #4f1c00;
+  font: 900 10.5px/14px Tahoma, Arial, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 28, 60, 0.55);
+  pointer-events: none;
+  z-index: 6;
+}
+.m8-island-ship-ico {
+  position: absolute;
+  right: 12px;
+  top: 4px;
+  width: 44px !important;
+  height: 44px !important;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+}
+.m8-island-ranked-pill {
+  position: absolute !important;
+  left: 492px;
+  top: 282px;
+  z-index: 8;
+  height: 24px !important;
+  min-height: 0 !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  border: 1.5px solid #fff4aa !important;
+  background: linear-gradient(180deg, #ffae28 0%, #df6204 100%) !important;
+  color: #ffffff !important;
+  font: 900 10.5px/21px Tahoma, Arial, sans-serif !important;
+  text-shadow: 0 1px 1px #612000;
+  box-shadow: 0 3px 10px rgba(0, 28, 68, 0.48) !important;
+  cursor: pointer;
+}
+.m8-island-ranked-pill:hover { transform: translateY(-1px) scale(1.04); filter: brightness(1.08); }
+
+/* Compact Active Tank Showcase on Open Beach Bay */
+.m8-lobby-tank-deck {
+  position: absolute;
+  left: 318px;
+  top: 432px;
+  width: 174px;
+  height: 108px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 4px 8px 6px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(16, 128, 212, 0.34), rgba(6, 74, 146, 0.72));
+  border: 1px solid rgba(175, 236, 255, 0.6);
+  box-shadow: 0 4px 12px rgba(2, 42, 86, 0.38);
+  backdrop-filter: blur(2px);
+}
+.m8-lobby-tank-portrait {
+  position: relative !important;
+  width: 82px !important;
+  height: 58px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  overflow: visible !important;
+  cursor: pointer;
+}
+.m8-lobby-tank-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  margin-top: 2px;
+}
+.m8-lobby-tank-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+.m8-lobby-tank-lv {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #ffd84a, #e27804);
+  border: 1px solid #fff7c2;
+  color: #461c00;
+  font: 900 10px/14px Tahoma, Arial, sans-serif;
+}
+.m8-lobby-tank-title {
+  margin: 0 !important;
+  font: 700 11.5px/15px Tahoma, Arial, sans-serif !important;
+  color: #fff8be !important;
+  text-shadow: 0 1px 2px #022a52 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m8-lobby-switch-btn {
+  height: 19px !important;
+  min-height: 0 !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  border: 1px solid #a8ebff !important;
+  background: linear-gradient(180deg, #1ea7ef, #0a6dc4) !important;
+  color: #fff !important;
+  font: 700 10px/17px Tahoma, Arial, sans-serif !important;
+  cursor: pointer;
+}
+
+/* Left Vertical Icon Rail matching cf4vn.bar */
+.m8-lobby-left-rail {
+  position: absolute;
+  left: 6px;
+  top: 68px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 12;
+}
+.m8-lobby-rail-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 58px;
+  padding: 1px !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.m8-lobby-rail-btn:hover { transform: scale(1.08); filter: none !important; }
+.m8-lobby-rail-ico {
+  width: 38px !important;
+  height: 38px !important;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(0, 26, 62, 0.55));
+  pointer-events: none;
+}
+.m8-lobby-rail-lbl {
+  width: 58px !important;
+  height: 16px !important;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #001f44);
+}
+.m8-lobby-rail-text {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(5, 58, 114, 0.85);
+  border: 1px solid rgba(145, 225, 255, 0.65);
+  color: #fff6af;
+  font: 700 10px/13px Tahoma, Arial, sans-serif;
+  text-shadow: 0 1px 1px #001a38;
+  white-space: nowrap;
+}
+
+/* Top-right Event Strip directly under Wallet bar */
+.m8-lobby-event-bar {
+  position: absolute;
+  top: 34px !important;
+  right: 10px !important;
+  display: flex;
+  gap: 6px;
+  z-index: 15;
+}
+.m8-lobby-event-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 58px;
+  padding: 2px 3px !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.m8-lobby-event-btn:hover { transform: translateY(-2px) scale(1.07); filter: none !important; }
+.m8-lobby-event-ico {
+  width: 42px !important;
+  height: 42px !important;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(0, 26, 62, 0.55));
+  pointer-events: none;
+}
+.m8-lobby-event-lbl {
+  width: 58px !important;
+  height: 16px !important;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #001f44);
+}
+.m8-lobby-event-txt {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(5, 58, 114, 0.86);
+  border: 1px solid rgba(145, 225, 255, 0.65);
+  color: #fff6af;
+  font: 700 9.5px/13px Tahoma, Arial, sans-serif;
+  text-shadow: 0 1px 1px #001a38;
+  white-space: nowrap;
+}
+
+/* Bottom-left Lobby Notice Strip & Live World Chat Box */
+.m8-lobby-chat-wrap {
+  position: absolute;
+  left: 6px;
+  top: 356px;
+  width: 306px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 14;
+}
+.m8-lobby-notice-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, rgba(6, 56, 108, 0.9), rgba(14, 96, 174, 0.85));
+  border: 1px solid rgba(132, 224, 255, 0.65);
+  box-shadow: 0 2px 6px rgba(0, 24, 58, 0.45);
+}
+.m8-lobby-notice-badge {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #ff472b;
+  color: #fff;
+  font: 900 9px/13px Tahoma, Arial, sans-serif;
+}
+.m8-lobby-notice-text {
+  font: 700 10px/13px Tahoma, Arial, sans-serif;
+  color: #fff6b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m8-lobby-chat-box {
+  height: 162px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 9px;
+  overflow: hidden;
+  background: rgba(5, 36, 72, 0.8);
+  border: 1.5px solid rgba(120, 218, 255, 0.65);
+  box-shadow: 0 4px 14px rgba(0, 22, 52, 0.5);
+  backdrop-filter: blur(4px);
+}
+.m8-lobby-chat-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+  background: linear-gradient(180deg, rgba(16, 104, 176, 0.85), rgba(8, 66, 124, 0.9));
+  border-bottom: 1px solid rgba(124, 218, 255, 0.4);
+}
+.m8-lobby-chat-tab {
+  height: 20px !important;
+  min-height: 0 !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  border: 1px solid rgba(142, 224, 255, 0.45) !important;
+  background: rgba(7, 54, 102, 0.8) !important;
+  color: #c2ebff !important;
+  font: 700 10.5px/18px Tahoma, Arial, sans-serif !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+.m8-lobby-chat-tab.is-active {
+  background: linear-gradient(180deg, #ffba3c, #e26e06) !important;
+  border-color: #fff2a6 !important;
+  color: #ffffff !important;
+}
+.m8-lobby-chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 5px 8px;
+  font: 11.5px/16px Tahoma, Arial, sans-serif;
+  color: #ebf8ff;
+  scrollbar-width: thin;
+  scrollbar-color: #54c6f5 rgba(4, 34, 66, 0.45);
+}
+.m8-lobby-chat-empty {
+  color: #9dd4f4;
+  font-style: italic;
+}
+.m8-lobby-chat-input-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: rgba(4, 30, 62, 0.9);
+  border-top: 1px solid rgba(114, 214, 255, 0.35);
+}
+.m8-lobby-chat-channel {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #27a7ee, #0c74c8);
+  color: #fff;
+  font: 700 10px/15px Tahoma, Arial, sans-serif;
+}
+.m8-lobby-chat-input {
+  flex: 1;
+  min-width: 0;
+  height: 22px !important;
+  padding: 0 7px !important;
+  border-radius: 5px !important;
+  border: 1px solid #6ecdf5 !important;
+  background: #eaf7ff !important;
+  color: #0b395c !important;
+  font: 11.5px/20px Tahoma, Arial, sans-serif !important;
+}
+.m8-lobby-chat-send {
+  flex: none;
+  height: 22px !important;
+  min-height: 0 !important;
+  padding: 0 9px !important;
+  border-radius: 5px !important;
+  border: 1px solid #ffe896 !important;
+  background: linear-gradient(180deg, #ffba3a, #dd6605) !important;
+  color: #fff !important;
+  font: 900 10.5px/20px Tahoma, Arial, sans-serif !important;
+  cursor: pointer;
+}

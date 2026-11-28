@@ -4,12 +4,12 @@ import {battleMapName} from './m810_modes.js';
 import {rankQueueSeconds} from './m81337_rooms_ui.js';
 
 const MEDALS = {
-  1: '/rez/zh_CN/gui_summer/controls/ladder/13cd0c6983a51bb6acebd21bfed0921a.png', // Đồng
-  2: '/rez/zh_CN/gui_summer/controls/ladder/19e40486b954f812176148a878ca77c2.png', // Bạc
-  3: '/rez/zh_CN/gui_summer/controls/ladder/446b6b9313560b0e39b88842154dbf79.png', // Vàng
-  4: '/rez/zh_CN/gui_summer/controls/ladder/66235e7fa73adb501cc2c787c1931c5c.png', // Bạch Kim
-  5: '/rez/zh_CN/gui_summer/controls/ladder/bf63016309c7d2637595c17d9ab2373f.png', // Kim Cương
-  6: '/rez/zh_CN/gui_summer/controls/ladder/e41645822e72130896e19e0e3f5b0099.png', // Chỉ Huy
+  1: '/html5/assets_m86/room/section_bronze_f624a23eba7d.png',   // Đồng
+  2: '/html5/assets_m86/room/section_silver_75f113021eaf.png',   // Bạc
+  3: '/html5/assets_m86/room/section_golden_c0faf85e0db7.png',   // Vàng
+  4: '/html5/assets_m86/room/section_platnum_810098fd34af.png',  // Bạch Kim
+  5: '/html5/assets_m86/room/section_diamon_fe65dd5a9810.png',   // Kim Cương
+  6: '/html5/assets_m86/room/section_epic_a4049c606700.png',     // Tổng Chỉ Huy
 };
 
 export function buildRankedPanel(ui,{button,art}){
@@ -85,12 +85,15 @@ export function buildRankedPanel(ui,{button,art}){
 
   root.append(season,card,topRight,progressArea,history);
 
-  // Authentic "GIA NHẬP NHANH" Button in bottom-right
-  const join=element('button',null,'m813-rank-quick-join-btn');
-  join.type='button';join.dataset.testid='rank-play';join.title='Gia nhập nhanh Đấu Xếp Hạng';
-  join.onclick=()=>ui.run(()=>ui.state.multiplayer?.queue.active?ui.client.cancelRanked():ui.client.startRanked());
+  // Authentic "GIA NHẬP NHANH" Orange Pill Button (matching Sơ Tài & cf4vn X.Hạng)
+  const quickPlayWrap=art(ui,'quickplay_bk_4',534,429);
+  const join=button(ui,'button_red_m','Gia nhập nhanh Đấu Xếp Hạng',
+    ()=>ui.run(()=>ui.state.multiplayer?.queue.active?ui.client.cancelRanked():ui.client.startRanked()),
+    546,442,{testId:'rank-play'});
+  join.append(art(ui,'word_quickplay_onlyfont_t',69,12));
+  const quickPlayIcon=art(ui,'ico_pvp',581,451);
 
-  ui.content.append(root,join);
+  ui.content.append(root,quickPlayWrap,join,quickPlayIcon);
 
   let data=null,receivedAt=0,loading=false,stale=false;
 

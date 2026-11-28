@@ -125,7 +125,7 @@ export class M8UI {
     return button;
   }
   buildChrome() {
-    this.worldBackground.style.backgroundImage=`url("${this.assets.get('lobby.background').url}")`;
+    this.worldBackground.style.backgroundImage='url("./assets_m8/lobby_ocean_sky.jpg?v=m81357-ocean-island")';
     this.characterChrome=createFlashCharacterChrome(this.assets,()=>this.navigate('profile'));
     this.wallet=element('div',null,'m8-wallet');this.currencyViews=[];
     for(const row of FLASH_CURRENCIES) {
@@ -166,8 +166,8 @@ export class M8UI {
       if(icon){const asset=this.assets.get(icon);button.append(place(assetImage(asset,''),(w-asset.width)/2,(h-asset.height)/2,asset.width,asset.height));}
       this.footer.append(button);
     }
-    this.footer.append(this.imageButton('chrome.helper','Trợ thủ',()=>this.navigate('companions'),432,6,
-      {width:80,height:34,testId:'m81314-nav-companions'}));
+    this.footer.append(this.imageButton('chrome.helper','Trợ thủ',()=>this.navigate('companions'),438,6,
+      {width:76,height:34,testId:'m81314-nav-companions'}));
     const friendBtn=this.imageButton('chrome.friend','Bạn bè & Người chơi Online',()=>openOnlineFriendsDialog(this),87,4,{width:92,height:38,testId:'m8-nav-friends'});
     this.footer.append(friendBtn);
     for(const [key,label,x,tab,tid] of [
@@ -427,42 +427,230 @@ export class M8UI {
   buildLobby() {
     this.lobbyKey='';
     this.lobbyEventDots={};
-    this.content.append(this.art('lobby.platform',0,0));
-    const worldBoss=actionButton('',()=>this.navigate('worldboss'),{className:'m81330-worldboss-nav',testId:'m30-nav-worldboss',title:'Boss Thế Giới'});
-    const bossIcon=this.assets.get('zh_CN/gui_summer/controls/main/worldBoss.png');
-    if(bossIcon)worldBoss.append(assetImage(bossIcon,''));
-    worldBoss.append(element('span','Boss Thế Giới'));this.content.append(worldBoss);
 
-    // Top-right BangBang Event Dock (Check-In, Newbie, Daily/Codes, Wheel, Quests)
+    const islandLayer=element('div',null,'m8-island-stage');
+    const islandImg=zingImg('/rez/zh_CN/gui_summer/controls/main/c876236b7af3de7214c114ba461c9576.png','m8-island-map');
+    islandLayer.append(islandImg);
+
+    const makeLandmark=({label,normalSrc,hoverSrc,labelSrc,left,top,width,height,labelX=0,labelY=0,labelW=null,labelH=null,className='',testId='',badgeText='',onClick})=>{
+      const btn=actionButton('',onClick,{className:`m8-island-landmark ${className}`.trim(),testId,title:label});
+      Object.assign(btn.style,{left:`${left}px`,top:`${top}px`,width:`${width}px`,height:`${height}px`});
+      if(normalSrc)btn.append(zingImg(normalSrc,'m8-island-art is-normal'));
+      if(hoverSrc)btn.append(zingImg(hoverSrc,'m8-island-art is-hover'));
+      if(labelSrc){
+        const tag=zingImg(labelSrc,'m8-island-tag-img');
+        Object.assign(tag.style,{left:`${labelX}px`,top:`${labelY}px`});
+        if(labelW)tag.style.width=`${labelW}px`;
+        if(labelH)tag.style.height=`${labelH}px`;
+        btn.append(tag);
+      }else if(badgeText){
+        const badge=element('span',badgeText,'m8-island-tag-pill');
+        Object.assign(badge.style,{left:`${labelX}px`,top:`${labelY}px`});
+        btn.append(badge);
+      }
+      return btn;
+    };
+
+    const bossIcon=this.assets.get('zh_CN/gui_summer/controls/main/worldBoss.png');
+    const bossShip=makeLandmark({
+      label:'Boss Thế Giới',left:286,top:48,width:152,height:92,
+      labelX:24,labelY:64,badgeText:'BOSS THẾ GIỚI',testId:'m30-nav-worldboss',
+      className:'is-ship-hotspot',onClick:()=>this.navigate('worldboss'),
+    });
+    if(bossIcon)bossShip.prepend(Object.assign(assetImage(bossIcon,'','m8-island-ship-ico')));
+
+    islandLayer.append(
+      makeLandmark({
+        label:'Bảng Anh Hùng · Xếp hạng',left:156,top:62,width:124,height:126,
+        labelSrc:'/rez/zh_CN/gui_summer/controls/main/7407d73f38c4847d0e844b93f506cce6.png',
+        labelX:10,labelY:-2,labelW:100,labelH:38,testId:'m81-leaderboard',
+        onClick:()=>this.navigate('leaderboard'),
+      }),
+      bossShip,
+      makeLandmark({
+        label:'Đấu Trường (Sơ Tài & Xếp Hạng)',left:446,top:118,width:200,height:180,
+        normalSrc:'/rez/zh_CN/gui_summer/controls/main/fe8397bf3903820636e70863b5cd335a.png',
+        hoverSrc:'/rez/zh_CN/gui_summer/controls/main/ca0ff60fdbadd0e2e806ff885561b6fa.png',
+        labelSrc:'/rez/zh_CN/gui_summer/controls/main/8a19086438b38e248545e8c38d9e7cdc.png',
+        labelX:-4,labelY:38,labelW:100,labelH:38,testId:'m8-pvp',
+        onClick:()=>{this.hallKind='normal';return this.navigate('hall');},
+      }),
+      makeLandmark({
+        label:'Trung Tâm Hoạt Động & Sự Kiện',left:690,top:92,width:250,height:200,
+        normalSrc:'/rez/zh_CN/gui_summer/controls/main/3cbc660d83f5c2bffa916ece1a7f5b08.png',
+        hoverSrc:'/rez/zh_CN/gui_summer/controls/main/a9f8831f50e9b89d50ce892ca29cf9d3.png',
+        labelSrc:'/rez/zh_CN/gui_summer/controls/main/687d89ed69cdf1196ecdda5bfea42807.png',
+        labelX:62,labelY:150,labelW:130,labelH:38,testId:'m8-island-events',
+        onClick:()=>openEventsDialog(this,'daily'),
+      }),
+      makeLandmark({
+        label:'Guild / Bang Hội',left:144,top:234,width:170,height:160,
+        labelSrc:'/rez/zh_CN/gui_summer/controls/main/f72066e084a740ad65e05bb6515d24d8.png',
+        labelX:52,labelY:-4,labelW:69,labelH:38,testId:'m8-nav-guild',
+        onClick:()=>this.navigate('guild'),
+      }),
+      makeLandmark({
+        label:'Cửa Hàng Bang Bang',left:490,top:340,width:150,height:150,
+        normalSrc:'/rez/zh_CN/gui_summer/controls/main/e8e40d61a82c91cc4c62d892a1dd8b8a.png',
+        hoverSrc:'/rez/zh_CN/gui_summer/controls/main/4750ccc4b5d2977b72806c376b4c8bbd.png',
+        labelSrc:'/rez/zh_CN/gui_summer/controls/main/9132ab3d54dd412e83761eaaeb7bc547.png',
+        labelX:-18,labelY:14,labelW:69,labelH:38,testId:'m8-island-shop',
+        onClick:()=>this.navigate('shop'),
+      }),
+      makeLandmark({
+        label:'Phụ Bản (PvE)',left:694,top:314,width:220,height:200,
+        normalSrc:'/rez/zh_CN/gui_summer/controls/main/abda600b612a30d92a3c16af00e91ad3.png',
+        hoverSrc:'/rez/zh_CN/gui_summer/controls/main/f93b114eb3e966d9d548d173ac1f331a.png',
+        labelSrc:'/rez/zh_CN/gui_summer/controls/main/76f773e330c9d63fc9846e282666ea95.png',
+        labelX:-16,labelY:76,labelW:69,labelH:38,testId:'m81314-nav-pve',
+        onClick:()=>this.navigate('pve'),
+      }),
+    );
+
+    // Quick Ranked League badge right below Đấu Trường so Rank matches are 1-click reachable
+    const rankedQuickBtn=actionButton('XẾP HẠNG (0 BOT)',()=>{this.hallKind='ranked';return this.navigate('hall');},{
+      className:'m8-island-ranked-pill',testId:'m813-lobby-ranked',title:'Vào sảnh Đấu Xếp Hạng · Người vs Người (0 bot)',
+    });
+    islandLayer.append(rankedQuickBtn);
+
+    // Compact Tank Preview Plaza Badge in open sandy bay between Guild and Shop
+    const tankDeck=element('div',null,'m8-lobby-tank-deck');
+    this.lobbyPortrait=actionButton('',()=>this.navigate('garage'),{className:'m83-lobby-avatar m8-lobby-tank-portrait',testId:'m83-lobby-avatar',title:'Đổi hoặc nâng cấp Tank'});
+    this.lobbyPortrait.setAttribute('aria-label','Đổi tank');
+    const tankMeta=element('div',null,'m8-lobby-tank-meta');
+    const tankTopRow=element('div',null,'m8-lobby-tank-top');
+    this.lobbyTankLevel=element('span','LV.1','m8-lobby-tank-lv');
+    this.lobbyTankName=element('h2',null,'m8-lobby-tank-name m8-lobby-tank-title');
+    tankTopRow.append(this.lobbyTankLevel,this.lobbyTankName);
+    const switchTankBtn=actionButton('Đổi Tank',()=>this.navigate('garage'),{className:'m8-lobby-switch-btn',testId:'m8-switch-tank',title:'Mở Gara chọn Tank'});
+    tankMeta.append(tankTopRow,switchTankBtn);
+    tankDeck.append(this.lobbyPortrait,tankMeta);
+    islandLayer.append(tankDeck);
+
+    // Left vertical shortcut strip (Tasks, VIP, Daily Check-In, Lucky Wheel)
+    const leftRail=element('nav',null,'m8-lobby-left-rail');
+    leftRail.setAttribute('aria-label','Lối tắt nhanh');
+    const makeRailBtn=({tab,label,icon,labelImg,fallback,onClick})=>{
+      const btn=actionButton('',onClick,{className:'m8-lobby-rail-btn',testId:tab?`m8-lobby-event-${tab}`:'',title:label});
+      const ico=zingImg(icon,'m8-lobby-rail-ico');
+      ico.addEventListener('error',()=>{const s=element('span',fallback||'⭐');s.style.fontSize='20px';ico.replaceWith(s);},{once:true});
+      btn.append(ico);
+      if(labelImg){btn.append(zingImg(labelImg,'m8-lobby-rail-lbl'));}
+      else{btn.append(element('span',label,'m8-lobby-rail-text'));}
+      if(tab){
+        const dot=element('span',null,'m8-lobby-event-dot');dot.hidden=true;
+        this.lobbyEventDots[tab]=dot;
+        btn.append(dot);
+      }
+      return btn;
+    };
+    leftRail.append(
+      makeRailBtn({tab:'quests',label:'Nhiệm Vụ',icon:'/rez/zh_CN/gui_summer/controls/main/d60c99ed729cca3f1970fd2116a71bac.png',fallback:'📜',onClick:()=>openEventsDialog(this,'quests')}),
+      makeRailBtn({tab:'',label:'VIP',icon:'/rez/zh_CN/gui_summer/controls/main/921d82f3bbe846ea1a5c05fa61d350f0.png',fallback:'👑',onClick:()=>this.navigate('profile')}),
+      makeRailBtn({tab:'checkin',label:'Điểm Danh Ngày',icon:'/rez/zh_CN/gui_summer/controls/main/bcb1580c215bfb14931e975210e9fcad.png',labelImg:'/rez/zh_CN/gui_summer/controls/main/5e8fd9360e7c8df61862e3f19d97a53b.png',fallback:'📅',onClick:()=>openEventsDialog(this,'checkin')}),
+      makeRailBtn({tab:'wheel',label:'Vòng Quay Bí Ẩn',icon:'/rez/zh_CN/gui_summer/controls/main/9d9928cfdd94db5365794099e8f72ed3.png',labelImg:'/rez/zh_CN/gui_summer/controls/main/5e7711f742e53ff2b29e88614120d03a.png',fallback:'🎡',onClick:()=>openEventsDialog(this,'wheel')}),
+    );
+
+    // Top-right Event Dock below wallet (Newbie, Daily/Giftcode, Wheel/Quests/Online)
     const eventBar=element('nav',null,'m8-lobby-event-bar');
     eventBar.setAttribute('aria-label','Sự kiện và phúc lợi');
     for(const item of LOBBY_EVENT_BUTTONS){
-      const btn=actionButton('',()=>openEventsDialog(this,item.tab),{className:'m8-lobby-event-btn',testId:`m8-lobby-event-${item.tab}`,title:item.label});
-      const ico=element('img');ico.alt='';ico.src=item.icon;
+      if(item.placement==='left')continue;
+      const btn=actionButton('',()=>{if(item.action==='friends')return openOnlineFriendsDialog(this);if(item.action==='worldboss')return this.navigate('worldboss');return openEventsDialog(this,item.tab);},{
+        className:'m8-lobby-event-btn',testId:item.testId||`m8-lobby-event-${item.tab}`,title:item.label,
+      });
+      const ico=zingImg(item.icon,'m8-lobby-event-ico');
       ico.addEventListener('error',()=>{const s=element('span',item.fallback);s.style.fontSize='20px';ico.replaceWith(s);},{once:true});
-      const dot=element('span',null,'m8-lobby-event-dot');dot.hidden=true;
-      this.lobbyEventDots[item.tab]=dot;
-      btn.append(ico,element('span',item.label),dot);
+      btn.append(ico);
+      if(item.labelImg)btn.append(zingImg(item.labelImg,'m8-lobby-event-lbl'));
+      else btn.append(element('span',item.label,'m8-lobby-event-txt'));
+      if(item.tab&&!this.lobbyEventDots[item.tab]){
+        const dot=element('span',null,'m8-lobby-event-dot');dot.hidden=true;
+        this.lobbyEventDots[item.tab]=dot;
+        btn.append(dot);
+      }
       eventBar.append(btn);
     }
-    this.content.append(eventBar);
 
-    this.lobbyPortrait=place(actionButton('',()=>this.navigate('garage'),{className:'m83-lobby-avatar',testId:'m83-lobby-avatar',title:'Đổi tank'}),182,153,200,200);this.lobbyPortrait.setAttribute('aria-label','Đổi tank');this.content.append(this.lobbyPortrait);
-    this.content.append(this.art('lobby.tankNameBackground',158,96));
-    this.lobbyTankName=place(element('h2',null,'m8-lobby-tank-name'),203,97,133,29);this.content.append(this.lobbyTankName);
-    this.lobbyTankLevel=place(element('span',null,'m83-lobby-tank-level'),165,100);this.content.append(this.lobbyTankLevel);
-    this.content.append(this.imageButton('lobby.switchTank','Đổi tank',()=>this.navigate('garage'),342,96,{testId:'m8-switch-tank'}),
-      this.imageButton('lobby.pvp','Đấu trường PK',()=>{this.hallKind='normal';return this.navigate('hall');},452,100,{testId:'m8-pvp'}),
-      this.imageButton('lobby.league','Đấu xếp hạng · Ghép người chơi hoặc bot',()=>{this.hallKind='ranked';return this.navigate('hall');},488,237,{testId:'m813-lobby-ranked'}));
-    this.content.append(this.imageButton('lobby.pve','PvE đơn',()=>this.navigate('pve'),668,100,
-      {testId:'m81314-nav-pve'}));
-    for(const [key,label,x,y] of [['lobby.guildWarDisabled','Chiến Guild chưa mở',704,237]]) {
-      const button=this.imageButton(key,label,()=>{},x,y,{className:'m83-native-disabled'});button.disabled=true;this.content.append(button);
+    // Notice Strip + Live World Chat Box at Bottom-Left (directly matching cf4vn.bar/play/)
+    const chatWidget=this.buildLobbyChatBox();
+
+    this.content.append(islandLayer,leftRail,eventBar,chatWidget);
+  }
+  buildLobbyChatBox() {
+    const wrap=element('section',null,'m8-lobby-chat-wrap');
+    wrap.setAttribute('aria-label','Chat thế giới và thông báo');
+
+    const banner=element('div',null,'m8-lobby-notice-bar');
+    banner.append(
+      element('span','CẢNH BÁO','m8-lobby-notice-badge'),
+      element('span','PvP & Rank 0 Bot · Code BANGBANGAE','m8-lobby-notice-text'),
+    );
+
+    const box=element('div',null,'m8-lobby-chat-box');
+    let scope='all';
+    const tabsRow=element('div',null,'m8-lobby-chat-tabs');
+    const log=element('div',null,'m8-lobby-chat-log');
+    log.setAttribute('role','log');
+
+    const renderMessages=()=>{
+      const rows=liveChat.messagesFor(scope);
+      if(!rows.length){
+        log.replaceChildren(element('div',scope==='team'?'Kênh Đội sẵn sàng!':'Kênh Thế Giới đã mở! Bấm bên dưới để trò chuyện.', 'm8-lobby-chat-empty'));
+        return;
+      }
+      const stick=log.scrollHeight-log.scrollTop-log.clientHeight<28;
+      const frag=document.createDocumentFragment();
+      for(const msg of rows.slice(-40)){
+        const row=element('div',null,'m84-chat-row');
+        const isTm=String(msg.channel||'').includes('team:')||String(msg.channel||'').startsWith('battle:')||String(msg.channel||'').startsWith('team:');
+        const tag=element('span',msg.system?'[Hệ thống]':isTm?'[Đội]':'[Tổng]',`m84-chat-tag${msg.system?' is-sys':isTm?' is-team':''}`);
+        row.append(tag);
+        if(!msg.system)row.append(element('span',`${msg.sender}:`, `m84-chat-sender${msg.vipLevel>0?' is-vip':''}`));
+        row.append(document.createTextNode(msg.text));
+        frag.append(row);
+      }
+      log.replaceChildren(frag);
+      if(stick)log.scrollTop=log.scrollHeight;
+    };
+
+    const tabBtns=[];
+    for(const [id,label] of [['all','Tổng'],['team','Đội']]){
+      const tb=actionButton(label,()=>{
+        scope=id;
+        for(const b of tabBtns)b.node.classList.toggle('is-active',b.id===scope);
+        channelTag.textContent=scope==='team'?'Đội':'Thế Giới';
+        renderMessages();
+      },{className:`m8-lobby-chat-tab${scope===id?' is-active':''}`});
+      tabBtns.push({id,node:tb});
+      tabsRow.append(tb);
     }
-    this.content.append(this.imageButton('lobby.shop','Cửa hàng',()=>this.navigate('shop'),747,397),
-      this.imageButton('lobby.rank','Bảng xếp hạng',()=>this.navigate('leaderboard'),527,397,{testId:'m81-leaderboard'}),
-      this.imageButton('lobby.guild','Guild',()=>this.navigate('guild'),637,397,{testId:'m8-nav-guild'}));
-    if(this.assets.get('lobby.shopCover'))this.content.append(this.art('lobby.shopCover',801,418));
+
+    const inputRow=element('div',null,'m8-lobby-chat-input-row');
+    const channelTag=element('span','Thế Giới','m8-lobby-chat-channel');
+    const input=textInput('',{maxLength:120,placeholder:'Enter để chat…'});
+    input.className='m8-lobby-chat-input';
+    input.setAttribute('aria-label','Chat thế giới');
+    const send=()=>{
+      const text=input.value.trim();
+      if(!text)return;
+      input.value='';
+      liveChat.send(scope==='team'?'team':'world',text);
+      input.blur();
+    };
+    input.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){e.preventDefault();e.stopPropagation();send();}
+      else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();input.value='';input.blur();}
+    });
+    const sendBtn=actionButton('Gửi',send,{className:'m8-lobby-chat-send',title:'Gửi tin nhắn'});
+    inputRow.append(channelTag,input,sendBtn);
+
+    const unsub=liveChat.subscribe(()=>{if(!box.isConnected){unsub();return;}renderMessages();});
+    renderMessages();
+
+    box.append(tabsRow,log,inputRow);
+    wrap.append(banner,box);
+    return wrap;
   }
   updateLobby() {
     const ev=this.state?.events;
@@ -475,10 +663,9 @@ export class M8UI {
     }
     const tank=selectedPrimaryTank(this.state.meta),key=JSON.stringify(tank);
     if(this.lobbyKey===key)return;this.lobbyKey=key;
-    this.lobbyPortrait.replaceChildren(this.assets.portraitForTank(tank,{size:200,animate:true}));
+    this.lobbyPortrait.replaceChildren(this.assets.portraitForTank(tank,{size:82,animate:true}));
     setText(this.lobbyTankName,this.assets.tankName(tank?.tankId));
-    const level=this.assets.get(`chrome.tankLevel${Math.min(11,tank?.level||1)}`);
-    this.lobbyTankLevel.replaceChildren(...(level?[assetImage(level,`LV.${tank?.level||1}`)]:[]));
+    setText(this.lobbyTankLevel,`LV.${tank?.level||1}`);
   }
   buildHall() {return buildNativeHall(this);}
   showCreateRoom() {

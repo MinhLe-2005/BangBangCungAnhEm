@@ -22,19 +22,25 @@ const ONLINE_STATUS_VI = {
 };
 
 const ICON_URLS = {
-  checkin: '/rez/zh_CN/gui_summer/controls/signin/0351d4feb0751859fb0e74a95a302145.png',
-  newbie: '/rez/zh_CN/gui_summer/controls/newbielogin/03d279d9fbbf798b5d9a3f972837e30b.png',
-  daily: '/rez/zh_CN/gui_summer/controls/summergift/0aede55b882385cc117dfd7423c0bbef.png',
-  wheel: '/rez/zh_CN/gui_summer/controls/award/07fc5f14d38538f71c8c3c7f713897dd.png',
-  quests: '/rez/zh_CN/gui_summer/controls/quest/0cb039ec0a996626c8a5986913501cab.png',
+  checkin: '/rez/zh_CN/gui_summer/controls/main/bcb1580c215bfb14931e975210e9fcad.png',
+  newbie: '/rez/zh_CN/gui_summer/controls/main/96b26cba29d53c84f359d0c162d747e3.png',
+  daily: '/rez/zh_CN/gui_summer/controls/main/959bbb649aca016cbb221bbb1f7aa9d5.png',
+  giftcode: '/rez/zh_CN/gui_summer/controls/main/644befe786ce955084a371c2211391ed.png',
+  wheel: '/rez/zh_CN/gui_summer/controls/main/9d9928cfdd94db5365794099e8f72ed3.png',
+  quests: '/rez/zh_CN/gui_summer/controls/main/d60c99ed729cca3f1970fd2116a71bac.png',
+  worldboss: '/rez/zh_CN/gui_summer/controls/main/6392b66b5b3b4889c14e38383f8a82d4.png',
+  friends: '/rez/zh_CN/gui_summer/controls/main/c1c0e9addb3733574d97855c61852b78.png',
 };
 
 export const LOBBY_EVENT_BUTTONS = Object.freeze([
-  {tab: 'checkin', label: 'Báo Danh', icon: ICON_URLS.checkin, fallback: '📅'},
-  {tab: 'newbie', label: 'Quà Tân Thủ', icon: ICON_URLS.newbie, fallback: '🎁'},
-  {tab: 'daily', label: 'Quà & Code', icon: ICON_URLS.daily, fallback: '🎉'},
-  {tab: 'wheel', label: 'Vòng Quay', icon: ICON_URLS.wheel, fallback: '🎡'},
-  {tab: 'quests', label: 'Nhiệm Vụ', icon: ICON_URLS.quests, fallback: '📜'},
+  {tab: 'newbie', label: 'Quà Newbie', icon: ICON_URLS.newbie, labelImg: '/rez/zh_CN/gui_summer/controls/main/c6f5f7e16c1cde4c0b49db69303e9fab.png', fallback: '🎁'},
+  {tab: 'daily', label: 'Quà Mỗi Ngày', icon: ICON_URLS.daily, labelImg: '/rez/zh_CN/gui_summer/controls/main/9b5bc67e3e25c01a7793e72a6abf25d1.png', fallback: '🎉'},
+  {tab: 'daily', label: 'Vui Đổi Thưởng', icon: ICON_URLS.giftcode, labelImg: '/rez/zh_CN/gui_summer/controls/main/5ac037a024c75246b837b119efff0241.png', testId: 'm8-lobby-event-code', fallback: '🎫'},
+  {tab: '', action: 'worldboss', label: 'Boss Thế Giới', icon: ICON_URLS.worldboss, testId: 'm8-lobby-event-boss', fallback: '👾'},
+  {tab: '', action: 'friends', label: 'Bạn Online', icon: ICON_URLS.friends, testId: 'm8-lobby-event-friends', fallback: '👥'},
+  {tab: 'checkin', placement: 'left', label: 'Báo Danh', icon: ICON_URLS.checkin, fallback: '📅'},
+  {tab: 'wheel', placement: 'left', label: 'Vòng Quay', icon: ICON_URLS.wheel, fallback: '🎡'},
+  {tab: 'quests', placement: 'left', label: 'Nhiệm Vụ', icon: ICON_URLS.quests, fallback: '📜'},
 ]);
 
 function eventIcon(url, fallback) {
@@ -135,11 +141,11 @@ export function openEventsDialog(ui, initialTab = 'checkin') {
     const head = element('div', null, 'm8-checkin-head');
     const left = element('div');
     left.append(
-      element('h3', `Báo Danh Tháng ${ev.month}/${ev.year} (Đã điểm danh ${ev.checked_days.length} ngày)`),
+      element('h3', `Quà Đăng Nhập Tháng ${ev.month}/${ev.year} (Đã báo danh ${ev.checked_days.length} ngày)`),
       element('div', `Quà hôm nay: ${REWARDS_LINE(ev.checkin_daily_rewards)} · +1 lượt Vòng Quay`, 'm8-checkin-reward-preview'),
     );
-    const btn = actionButton(todayChecked ? 'Đã Báo Danh Hôm Nay' : 'BÁO DANH NGAY', () => runAction('checkin'), {
-      className: 'm8-events-claim-btn',
+    const btn = actionButton(todayChecked ? 'XONG · ĐÃ BÁO DANH' : 'BÁO DANH NGAY', () => runAction('checkin'), {
+      className: `m8-events-claim-btn${todayChecked ? ' is-done' : ''}`,
       disabled: busy || todayChecked,
       testId: 'events-checkin-btn',
     });
@@ -147,7 +153,7 @@ export function openEventsDialog(ui, initialTab = 'checkin') {
     body.append(head);
 
     const grid = element('div', null, 'm8-calendar-grid');
-    for (const d of ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']) {
+    for (const d of ['CHỦ NHẬT', 'THỨ 2', 'THỨ 3', 'THỨ 4', 'THỨ 5', 'THỨ 6', 'THỨ 7']) {
       grid.append(element('div', d, 'm8-calendar-dow'));
     }
     const firstDow = new Date(ev.year, ev.month - 1, 1).getDay();
@@ -158,8 +164,16 @@ export function openEventsDialog(ui, initialTab = 'checkin') {
       const checked = ev.checked_days.includes(day);
       const isToday = day === ev.today_day;
       const cell = element('div', null, `m8-calendar-cell${checked ? ' is-checked' : ''}${isToday ? ' is-today' : ''}`);
-      cell.append(element('span', `Ngày ${day}`));
-      cell.append(element('span', checked ? '✔ Đã nhận' : (isToday ? '🎁 Hôm nay' : '🎁'), 'm8-calendar-mark'));
+      cell.title = `Ngày ${day}: ${REWARDS_LINE(ev.checkin_daily_rewards)}`;
+      cell.append(element('span', String(day), 'm8-calendar-daynum'));
+      if (checked) {
+        const tick = element('img', null, 'm8-calendar-tick');
+        tick.alt = 'Đã nhận';
+        tick.src = '/rez/zh_CN/gui_summer/controls/signin/875be6c208e73744e0982b7354cd8f2f.png';
+        cell.append(tick);
+      } else {
+        cell.append(element('span', isToday ? '★ Nhận' : '🎁', 'm8-calendar-mark'));
+      }
       grid.append(cell);
     }
     body.append(grid);
