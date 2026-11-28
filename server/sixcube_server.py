@@ -40,6 +40,7 @@ import pve_stamina
 import offline_mail
 import economy_actions
 import normal_shop
+import player_events
 import world_boss_store
 import uuid
 import military_rank
@@ -1085,6 +1086,13 @@ def _client_handler(conn: socket.socket, addr) -> None:
                         conn.sendall(b''.join(_frame(m, b) for m, b in packets))
                         continue  # Shop receipt and economy committed together; no checkpoint rewrite.
 
+                    elif mid == player_events.REQUEST:
+                        if not boss_ready:
+                            continue
+                        packets, _error = player_events.apply(session_state, payload, world_db)
+                        conn.sendall(b''.join(_frame(m, b) for m, b in packets))
+                        continue
+
                     elif mid == offline_mail.REQUEST:
                         try:
                             offline_mail.decode_request(payload)
@@ -1895,6 +1903,7 @@ def _serve(bind="0.0.0.0", ready=None) -> None:
     characters.initialize()
     guilds.initialize()
     offline_mail.initialize()
+    player_events.initialize()
     world_boss_store.initialize()
     ranked_matches.initialize()
     GATE_TEMPLATES = load_templates()

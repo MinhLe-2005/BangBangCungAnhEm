@@ -2,6 +2,7 @@ import {element,assetImage,nativeText,numberText,note} from './m8_ui_helpers.js'
 import {at,panelArt,panelAsset,nativeButton,nativeLabel} from './m84_character.js';
 import {createNativePanel} from './m81_native_panel.js';
 import {canonicalShopIntent,shopItemReference} from './m81345_shop_protocol.js';
+import {garageSkillDisplay} from './m8_garage.js';
 
 const P='zh_CN/gui_summer/controls/';
 const SHOP_REZ = Object.freeze({
@@ -21,7 +22,9 @@ const SHOP_REZ = Object.freeze({
   wordMyCurrency: '/rez/zh_CN/gui_summer/controls/multi_buy/d92b2475812db0fa4c3cc6180d7d0c5b.png',
   wordTotal: '/rez/zh_CN/gui_summer/controls/multi_buy/6e5c23faeeb209aa2ff6a819937c5710.png',
 });
-const COIN_ICON_URL = type => ({1: SHOP_REZ.money, 2: SHOP_REZ.diamond, 3: SHOP_REZ.coupon})[type] || SHOP_REZ.money;
+export const SHOP_COIN_ICON_URL = type => ({1: SHOP_REZ.money, 2: SHOP_REZ.diamond, 3: SHOP_REZ.coupon})[type] || SHOP_REZ.money;
+const COIN_ICON_URL = SHOP_COIN_ICON_URL;
+const SHOP_PAGE_SIZE = 6;
 
 export const NORMAL_SHOP_TABS=Object.freeze([1,2,4,5,6,7]);
 export const normalShopType=value=>typeof value==='string'&&/^normal:(1|2|4|5|6|7)$/.test(value);
@@ -89,46 +92,109 @@ export function normalShopIcon(icon,name='',className='',width=160,height=140){
       left:`${(width-f.w*scale)/2-f.x*scale}px`,top:`${(height-f.h*scale)/2-f.y*scale}px`});
     box.dataset.nativeFrame=[f.x,f.y,f.w,f.h].join(',');
   }else{
-    // Never stretch tiny 24x24 micro icons blurry; cap upscaling to crisp native bounds.
-    const maxW = icon.width <= 36 ? icon.width * 2 : Math.min(width, Math.max(icon.width, 108));
-    const maxH = icon.height <= 36 ? icon.height * 2 : Math.min(height, Math.max(icon.height, 108));
+    const maxW = icon.width <= 36 ? icon.width * 2 : Math.min(width, Math.max(icon.width, 64));
+    const maxH = icon.height <= 36 ? icon.height * 2 : Math.min(height, Math.max(icon.height, 64));
     Object.assign(image.style,{position:'absolute',left:'50%',top:'50%',transform:'translate(-50%,-50%)',
       width:`${maxW}px`,height:`${maxH}px`,objectFit:'contain'});
   }
+  image.addEventListener('error', () => {
+    image.hidden = true;
+    const fb = element('span', '📦', 'm81345-shop-icon-fallback');
+    fb.setAttribute('aria-hidden', 'true');
+    box.append(fb);
+  }, {once: true});
   box.append(image);return box;
 }
 
-/** Render high-res 200x200 original BangBang Tank/Skin portrait when available! */
-function renderOfferArtwork(ui, offer, size = 148) {
+/** Shared compact 6-card shell (246x190px) matching classic Bang Bang ZingMe shop. */
+export function createShopCardShell(name, {col = 0, row = 0, isNew = false, badgeText = '', headerAction = null} = {}) {
+  const card = at(element('article', null, 'm84-shop-card m81345-shop-card-v2'), col * 253, row * 199, 246, 190);
+  const head = element('header', null, 'm81345-shop-card-head');
+  const title = element('h3', name, 'm84-shop-card-name m81345-shop-card-title');
+  title.title = name;
+  head.append(title);
+  if (headerAction) head.append(headerAction);
+  card.append(head);
+  if (isNew) card.append(element('span', 'NEW', 'm81345-shop-new-tag'));
+  else if (badgeText) card.append(element('span', badgeText, 'm81345-shop-hot-tag'));
+  return card;
+}
+
+/** Shared pink price pill with currency icon & secondary currency tooltip. */
+export function createShopPriceBar(coinType, price, altText = '') {
+  const pill = element('div', null, 'm81345-shop-price-pill-v2');
+  const icon = rezImg(COIN_ICON_URL(coinType), 'm81345-shop-coin-icon');
+  const val = element('strong', numberText(price), 'm81345-shop-price-val-v2');
+  pill.append(icon, val);
+  if (altText) pill.title = altText;
+  return pill;
+}
+
+/** Render compact 2-column artwork box with fallback crate icon. */
+function renderOfferArtwork(ui, offer, size = 76) {
   if (!offer) return null;
   if (offer.grantKind === 'tank' && ui.assets?.portraitForTank) {
-    const wrap = element('div', null, 'm81345-shop-portrait-wrap');
+    const wrap = element('div', null, 'm81345-shop-portrait-wrap m81345-shop-art-frame');
     wrap.style.width = `${size}px`; wrap.style.height = `${size}px`;
-    const portrait = ui.assets.portraitForTank({tankId: Number(offer.itemId), level: 1}, {size, animate: true});
-    wrap.append(portrait);
+    wrap.append(ui.assets.portraitForTank({tankId: Number(offer.itemId), level: 1}, {size: size - 4, animate: true}));
     return wrap;
   }
   if (offer.grantKind === 'skin' && ui.assets?.portraitForTank) {
     const skinDef = (ui.assets?.garage?.skins || []).find(s => Number(s.itemId) === Number(offer.itemId));
     if (skinDef?.tankId && skinDef?.externalId) {
-      const wrap = element('div', null, 'm81345-shop-portrait-wrap');
+      const wrap = element('div', null, 'm81345-shop-portrait-wrap m81345-shop-art-frame');
       wrap.style.width = `${size}px`; wrap.style.height = `${size}px`;
-      const portrait = ui.assets.portraitForTank({
+      wrap.append(ui.assets.portraitForTank({
         tankId: Number(skinDef.tankId),
         externalId: Number(skinDef.externalId),
         level: 5,
-      }, {size, animate: true});
-      wrap.append(portrait);
+      }, {size: size - 4, animate: true}));
       return wrap;
     }
   }
-  const cell = element('div', null, 'm81345-shop-item-cell');
+  const cell = element('div', null, 'm81345-shop-item-cell-v2');
   cell.style.width = `${size}px`; cell.style.height = `${size}px`;
-  const bg = rezImg(SHOP_REZ.goodsCell, 'm81345-shop-cell-bg');
-  cell.append(bg);
-  const icon = normalShopIcon(offer.icon, nativeText(offer.name), '', Math.round(size * 0.72), Math.round(size * 0.72));
+  const icon = normalShopIcon(offer.icon, nativeText(offer.name), '', size - 10, size - 10);
   if (icon) cell.append(icon);
+  else cell.append(element('span', '📦', 'm81345-shop-icon-fallback'));
   return cell;
+}
+
+function createTankSkillsStrip(ui, tankId, hostCard) {
+  if (!ui.assets?.garage) return null;
+  const skills = garageSkillDisplay(ui.assets.garage, {tankId: Number(tankId), level: 1}).filter(Boolean);
+  if (!skills.length) return null;
+  const row = element('div', null, 'm81345-shop-skills');
+  for (const skill of skills) {
+    const iconAsset = ui.assets?.get?.(skill.icon);
+    const tile = element('button', null, 'm81345-shop-skill-tile');
+    tile.type = 'button';
+    const desc = nativeText(skill.description || '').replace(/@[^@]+@/g, '...');
+    const tipText = desc ? `${nativeText(skill.name)}: ${desc}` : nativeText(skill.name);
+    tile.title = tipText;
+    tile.setAttribute('aria-label', tipText);
+    if (iconAsset?.url) {
+      const img = assetImage(iconAsset, nativeText(skill.name));
+      row.append(tile);
+      tile.append(img);
+    } else {
+      tile.textContent = '★';
+      row.append(tile);
+    }
+    const showTip = () => {
+      hostCard.querySelectorAll('.m81345-shop-skill-tip').forEach(n => n.remove());
+      const tip = element('div', null, 'm81345-shop-skill-tip');
+      tip.append(element('strong', nativeText(skill.name)));
+      if (desc) tip.append(element('p', desc));
+      hostCard.append(tip);
+    };
+    const hideTip = () => hostCard.querySelectorAll('.m81345-shop-skill-tip').forEach(n => n.remove());
+    tile.addEventListener('pointerenter', showTip);
+    tile.addEventListener('focus', showTip);
+    tile.addEventListener('pointerleave', hideTip);
+    tile.addEventListener('blur', hideTip);
+  }
+  return row;
 }
 
 function isUniqueOfferOwned(ui, offer) {
@@ -151,7 +217,7 @@ export function shopReceiptText(receipt){
   const prefix=receipt.outcome==='purchase'?'Đã mua':receipt.outcome==='main'?'Đã mở, nhận phần thưởng chính':receipt.outcome==='material'?'Đã mở, nhận nguyên liệu':'Đã nhận quà';
   return `${prefix}: ${(receipt.rewards||[]).map(rewardText).join(', ')}.`;
 }
-function rulesText(box){return box?.mode==='random'?'Mỗi lần mở: 10% phần thưởng chính · 90% nguyên liệu.':box?.mode==='fixed'?'Gói quà cố định.':'';}
+function rulesText(box){return box?.mode==='random'?'Mở ngẫu nhiên: 10% thưởng chính · 90% nguyên liệu.':'Gói quà cố định.';}
 function maxQuantity(offer){return whole(offer?.maxCount,1,99)?offer.maxCount:1;}
 function openDialog(ui,values){
   if(ui.disposed)return;
@@ -183,59 +249,93 @@ export function renderNormalShopRecovery(ui,parent,{shop=false}={}){
     {testId:'shop-reconcile-open',disabled:!canRecover(ui)}));
   if(shop)at(row,239,571,746,34);parent.append(row);
 }
+
+function offerMatchesFilter(ui, offer, tab, queryLower) {
+  if (offer.tab !== tab) return false;
+  if (queryLower) {
+    const nameMatch = nativeText(offer.name).toLocaleLowerCase('vi').includes(queryLower);
+    const descMatch = nativeText(offer.description || '').toLocaleLowerCase('vi').includes(queryLower);
+    if (!nameMatch && !descMatch) return false;
+  }
+  if (ui.shopSub === 'gift') return offer.payments.some(p => p.coinType === 3);
+  if (ui.shopSub === 'sale') {
+    const box = normalShopBox(ui, offer.boxId || offer.itemId);
+    return offer.tab === 1 || offer.payments.length > 1 || !!box || (offer.payments[0]?.price || 999999) <= 200;
+  }
+  return true;
+}
+
 export function renderNormalShopGoods(ui,body){
   const catalog=ui.cache.normalShop,tab=Number(ui.shopType.split(':')[1]);
-  const rows=(catalog?.offers||[]).filter(offer=>offer.tab===tab&&nativeText(offer.name).toLocaleLowerCase('vi').includes((ui.query||'').toLocaleLowerCase('vi'))
-    &&(ui.shopSub!=='gift'||offer.payments.some(payment=>payment.coinType===3)));
-  const pages=Math.max(1,Math.ceil(rows.length/3));ui.page=Math.max(0,Math.min(Number(ui.page)||0,pages-1));
-  const cards=at(element('div',null,'m84-shop-cards m81345-shop-cards'),235,139,750,380);
-  for(const [index,offer] of rows.slice(ui.page*3,ui.page*3+3).entries()){
-    const card=at(element('article',null,'m84-shop-card m81345-shop-card'),index*250,0,250,380),name=nativeText(offer.name);
+  const queryLower=(ui.query||'').trim().toLocaleLowerCase('vi');
+  const rows=(catalog?.offers||[]).filter(offer=>offerMatchesFilter(ui,offer,tab,queryLower));
+  const pages=Math.max(1,Math.ceil(rows.length/SHOP_PAGE_SIZE));
+  ui.page=Math.max(0,Math.min(Number(ui.page)||0,pages-1));
+  const cards=at(element('div',null,'m84-shop-cards m81345-shop-cards'),235,136,758,396);
+  for(const [index,offer] of rows.slice(ui.page*SHOP_PAGE_SIZE,ui.page*SHOP_PAGE_SIZE+SHOP_PAGE_SIZE).entries()){
+    const col=index%3,row=Math.floor(index/3),name=nativeText(offer.name);
     const chosenPayment = ui.shopSub === 'gift'
       ? (offer.payments.find(p => p.coinType === 3) || offer.payments[0])
       : offer.payments[0];
     const box=normalShopBox(ui,offer.boxId||offer.itemId);
     const ownedUnique = isUniqueOfferOwned(ui, offer);
+    const isNew = ui.page === 0 && (index === 0 || (tab === 1 && index < 2));
+    const badgeText = offer.payments.length > 1 ? 'ĐA TIỀN TỆ' : (box ? 'QUÀ TẶNG' : '');
+    const card = createShopCardShell(name, {col, row, isNew, badgeText});
     card.dataset.goodsId=String(offer.goodsId);card.dataset.itemId=String(offer.itemId);
-    card.append(panelArt(ui,P+'shop/bigGoodsCard.png',-2,-2));
-    const title=nativeLabel(name,10,13,230,27,{align:'center',className:'m84-shop-card-name'});title.title=name;card.append(title);
 
-    const artNode = renderOfferArtwork(ui, offer, 146);
-    if (artNode) card.append(at(artNode, 52, 46, 146, 146));
+    const cardBody = element('div', null, 'm81345-shop-card-body');
+    const leftCol = element('div', null, 'm81345-shop-col-left');
+    const artNode = renderOfferArtwork(ui, offer, offer.grantKind === 'tank' ? 72 : 78);
+    if (artNode) leftCol.append(artNode);
+    if (chosenPayment.quantity > 1) {
+      leftCol.append(element('span', `×${numberText(chosenPayment.quantity)}`, 'm81345-shop-qty-tag'));
+    }
 
-    const description=at(element('p',nativeText(offer.description||''),'m81345-shop-description'),18,197,214,56);description.title=description.textContent;card.append(description);
-    const detail=box?rulesText(box):`Nhận ${numberText(chosenPayment.quantity)} ${offer.grantKind==='tank'?'tank vĩnh viễn':offer.grantKind==='skin'?'skin vĩnh viễn':'vật phẩm'}`;
-    const hint=at(element('p',detail,'m81345-shop-card-rule'),14,256,222,34);card.append(hint);
+    const rightCol = element('div', null, 'm81345-shop-col-right');
+    const descText = nativeText(offer.description || '') || (box ? rulesText(box) : `Nhận ${numberText(chosenPayment.quantity)} vật phẩm.`);
+    const description = element('p', descText, 'm81345-shop-description-v2');
+    description.title = descText;
+    rightCol.append(description);
 
-    const priceWrap = at(element('div', null, 'm81345-shop-price-pill'), 18, 284, 214, 28);
-    priceWrap.append(rezImg(SHOP_REZ.priceBg, 'm81345-shop-price-bg'));
-    const coinImg = rezImg(COIN_ICON_URL(chosenPayment.coinType), 'm81345-shop-coin-icon');
-    const priceText = element('strong', `${numberText(chosenPayment.price)} ${shopCurrencyName(chosenPayment.coinType)}`, 'm81345-shop-price-val');
-    priceWrap.append(coinImg, priceText);
-    if (offer.payments.length > 1) {
-      const alt = offer.payments.find(p => p !== chosenPayment);
+    if (offer.grantKind === 'tank') {
+      const skills = createTankSkillsStrip(ui, offer.itemId, card);
+      if (skills) rightCol.append(skills);
+    }
+
+    const alt = offer.payments.find(p => p !== chosenPayment);
+    const altText = alt ? `Hoặc ${numberText(alt.price)} ${shopCurrencyName(alt.coinType)}` : '';
+    rightCol.append(createShopPriceBar(chosenPayment.coinType, chosenPayment.price, altText));
+
+    const actions = element('div', null, 'm81345-shop-actions-v2');
+    if (ownedUnique) {
+      const ownedBadge = element('span', 'Đã có', 'm81345-shop-owned-pill');
+      ownedBadge.title = 'Đã sở hữu vĩnh viễn';
+      actions.append(ownedBadge);
+    } else {
+      const affordable = offer.payments.some(p => Number(ui.snapshot.meta?.character?.currency?.[currencyField(p.coinType)] || 0) >= p.price);
+      const buyBtn = ui.button('', () => openNormalShopPurchase(ui, offer), {
+        testId: 'normal-shop-buy-' + offer.goodsId,
+        disabled: !canUseNormalShop(ui) || !affordable,
+        className: 'm81345-shop-buy-btn',
+        title: !canUseNormalShop(ui) ? blocker(ui) : affordable ? `Mua ${name}` : 'Chưa đủ tiền.',
+      });
+      buyBtn.append(element('span', '🛒', 'm81345-shop-buy-ico'), element('span', 'MUA'));
+      actions.append(buyBtn);
       if (alt) {
-        priceWrap.title = `Hoặc ${numberText(alt.price)} ${shopCurrencyName(alt.coinType)}`;
-        card.append(nativeLabel(`Hoặc ${numberText(alt.price)} ${shopCurrencyName(alt.coinType)}`, 10, 314, 230, 16, {align:'center', size:10, color:'#155c82'}));
+        const altBadge = element('span', `+${shopCurrencyName(alt.coinType)}`, 'm81345-shop-alt-pill');
+        altBadge.title = altText;
+        actions.append(altBadge);
       }
     }
-    card.append(priceWrap);
-
-    if (ownedUnique) {
-      const badge = at(rezImg(SHOP_REZ.achieved, 'm81345-shop-achieved'), 80, 336);
-      badge.title = 'Đã sở hữu vĩnh viễn';
-      card.append(badge);
-    } else {
-      const affordable=offer.payments.some(p=>Number(ui.snapshot.meta?.character?.currency?.[currencyField(p.coinType)]||0)>=p.price);
-      card.append(nativeButton(ui,{skin:P+'shop/button_buy_t.png',label:'Mua '+name,x:80,y:336,testId:'normal-shop-buy-'+offer.goodsId,
-        disabled:!canUseNormalShop(ui)||!affordable,title:!canUseNormalShop(ui)?blocker(ui):affordable?'Mua '+name:'Chưa đủ tiền.',
-        onClick:()=>openNormalShopPurchase(ui,offer)}));
-    }
+    rightCol.append(actions);
+    cardBody.append(leftCol, rightCol);
+    card.append(cardBody);
     cards.append(card);
   }
   body.append(cards,ui.nativePager('shop',pages,body));
   if(!rows.length){
-    const status=catalog?.queryError|| (ui.loading.has('normalShop')?'Đang tải danh mục cửa hàng…':'Chưa có mặt hàng phù hợp trong tab này.');
+    const status=catalog?.queryError|| (ui.loading.has('normalShop')?'Đang tải danh mục cửa hàng…':'Không tìm thấy vật phẩm phù hợp trong mục này.');
     body.append(at(note(status,catalog?.queryError?'error':''),255,174,700,70));
   }
   body.append(nativeButton(ui,{skin:P+'public/button_window_blue.png',text:'Làm mới',label:'Làm mới cửa hàng',x:878,y:101,width:100,height:28,

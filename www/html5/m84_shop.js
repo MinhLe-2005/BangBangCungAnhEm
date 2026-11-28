@@ -1,12 +1,14 @@
 import {element,nativeText,numberText,textInput,note} from './m8_ui_helpers.js';
 import {createNativePanel} from './m81_native_panel.js';
 import {at,panelArt,panelAsset,nativeLabel,nativeButton,createCharacterAppearance,characterAsset,decorationAsset,nativeCharacterBonus} from './m84_character.js';
-import {normalShopType,renderNormalShopGoods,renderNormalShopRecovery} from './m81345_shop_ui.js';
+import {normalShopType,renderNormalShopGoods,renderNormalShopRecovery,createShopCardShell,createShopPriceBar} from './m81345_shop_ui.js';
+import {openEventsDialog} from './m8_events.js';
 
 const P='zh_CN/gui_summer/controls/';
 export const SHOP_NATIVE_GEOMETRY=Object.freeze({size:[1020,620],avatar:[16,49,210,302],inside:[225,85,776,446],
-  cards:[235,139,250,380],wallet:[21,356,204,29],pager:[301,539,616,28]});
+  cards:[235,136,758,396],wallet:[21,356,204,29],pager:[301,539,616,28]});
 const comma=value=>Math.max(0,Number(value)||0).toLocaleString('en-US');
+const SHOP_PAGE_SIZE=6;
 
 export function renderNativeShop(ui,body,{purchaseState,previewAppearance,currencyName}) {
   body.classList.add('m84-shop');body.dataset.nativeFrame='ShopFrame';body.tabIndex=-1;
@@ -30,78 +32,122 @@ export function renderNativeShop(ui,body,{purchaseState,previewAppearance,curren
     button.setAttribute('aria-pressed',String(selected));body.append(button);
   }
   const sub=ui.shopSub||'all';
-  for(const [key,label,x,shape,available] of [['all','Toàn bộ',0,'left',true],['sale','SALE',88,'center',false],['gift','Xu Khóa',176,'center',normalShopType(ui.shopType)]]){
+  for(const [key,label,x,shape,tip] of [
+    ['all','Toàn bộ',0,'left','Hiển thị toàn bộ mặt hàng trong mục'],
+    ['sale','SALE',88,'center','Gói ưu đãi, đa tiền tệ & vật phẩm giá tốt'],
+    ['gift','Xu Khóa',176,'center','Lọc vật phẩm mua bằng Xu Khóa'],
+  ]){
     const button=nativeButton(ui,{skin:P+`shop/shop_subnavItem${sub===key?'Selected':''}_${shape}.png`,text:label,
-      label,x:240+x,y:101,width:90,height:28,disabled:!available,className:!available?'m84-native-unavailable':'',
-      title:key==='all'?'Toàn bộ (nhấn / khi ở Shop để tìm tên)':`${label}: chưa có mặt hàng thuộc nhóm này được mở`,
-      testId:`shop-filter-${key}`,module:'ShopModuleFactory',onClick:()=>{ui.shopSub=key;ui.page=0;ui.query='';ui.render();}});
+      label,x:240+x,y:101,width:90,height:28,title:tip,
+      testId:`shop-filter-${key}`,module:'ShopModuleFactory',onClick:()=>{ui.shopSub=key;ui.page=0;ui.render();}});
     button.setAttribute('aria-pressed',String(key===sub));if(key==='all')button.setAttribute('aria-keyshortcuts','/');body.append(button);
   }
+  const searchWrap = at(element('div', null, 'm84-shop-inline-search'), 516, 101, 352, 28);
+  searchWrap.setAttribute('role', 'search');
+  const searchInput = textInput(ui.query || '', {placeholder: 'Tìm tên vật phẩm… (phím /)', maxLength: 80});
+  searchInput.dataset.accountField = 'shop-search';
+  searchInput.setAttribute('aria-label', 'Tìm vật phẩm trong cửa hàng');
+  searchInput.addEventListener('input', () => { ui.query = searchInput.value; ui.page = 0; ui.render(); });
+  searchWrap.append(searchInput);
+  if (ui.query) {
+    searchWrap.append(ui.button('×', () => { ui.query = ''; ui.page = 0; ui.render(); searchInput.focus(); }, {
+      testId: 'shop-search-close',
+      title: 'Xóa tìm kiếm',
+      className: 'm84-shop-search-clear',
+    }));
+  }
+  body.append(searchWrap);
+
   const currency=ui.snapshot.meta?.character?.currency||{};
   for(const [index,[key,label,icon]] of [['cash','Xu','money'],['silver','Xu Khóa','coupon'],['golden','Xu Bạc','diamond']].entries()){
     const y=356+index*30;
     body.append(panelArt(ui,P+'public/label200x28.png',21,y),panelArt(ui,P+`shop/${icon}.png`,29,y+2),
       nativeLabel(label,54,y+4,60,24,{align:'center'}),nativeLabel(comma(currency[key]),95,y+4,120,24,{align:'right'}));
   }
-  // Both native charge buttons use this disabledSkin when no charge URL exists.
-  body.append(nativeButton(ui,{skin:P+'shop/button_recharge_disabled_t.png',label:'Nạp tiền chưa mở',x:36,y:484,
-    disabled:true,className:'m84-native-unavailable',testId:'shop-recharge'}));
+  const eventsBtn = ui.button('🎁 QUÀ & SỰ KIỆN', () => openEventsDialog(ui, 'daily'), {
+    testId: 'shop-events',
+    className: 'm84-shop-events-cta',
+    title: 'Mở Báo danh, Quà Tân Thủ, Vòng Quay & Đổi Giftcode',
+  });
+  at(eventsBtn, 26, 480, 194, 42);
+  body.append(eventsBtn);
   body.append(panelArt(ui,P+'public/window_button_blue_bk.png',57,535),nativeButton(ui,{
     skin:P+'public/button_window_blue.png',icon:P+'shop/word_mypack_t.png',label:'Kho',x:61,y:539,
     testId:'shop-inventory',onClick:()=>ui.setSection('inventory')}));
   if(normalShopType(ui.shopType))renderNormalShopGoods(ui,body);
   else {
-  const rows=(ui.catalog.cosmetics||[]).filter(row=>row.containerType===ui.shopType&&nativeText(row.name).toLocaleLowerCase('vi').includes((ui.query||'').toLocaleLowerCase('vi')));
-  const pages=Math.max(1,Math.ceil(rows.length/3));ui.page=Math.max(0,Math.min(Number(ui.page)||0,pages-1));
-  const cards=at(element('div',null,'m84-shop-cards'),235,139,750,380);
-  for(const [index,goods] of rows.slice(ui.page*3,ui.page*3+3).entries()){
-    const state=purchaseState(ui.snapshot.meta,goods),name=nativeText(goods.name),card=at(element('article',null,'m84-shop-card'),index*250,0,250,380);
+  const queryLower = (ui.query||'').trim().toLocaleLowerCase('vi');
+  const rows=(ui.catalog.cosmetics||[]).filter(row=>{
+    if(row.containerType!==ui.shopType)return false;
+    if(queryLower&&!nativeText(row.name).toLocaleLowerCase('vi').includes(queryLower))return false;
+    if(sub==='gift')return row.coinType===3;
+    if(sub==='sale')return row.coinType===3||row.price<=500;
+    return true;
+  });
+  const pages=Math.max(1,Math.ceil(rows.length/SHOP_PAGE_SIZE));ui.page=Math.max(0,Math.min(Number(ui.page)||0,pages-1));
+  const cards=at(element('div',null,'m84-shop-cards m81345-shop-cards'),235,136,758,396);
+  for(const [index,goods] of rows.slice(ui.page*SHOP_PAGE_SIZE,ui.page*SHOP_PAGE_SIZE+SHOP_PAGE_SIZE).entries()){
+    const col=index%3,row=Math.floor(index/3);
+    const state=purchaseState(ui.snapshot.meta,goods),name=nativeText(goods.name);
+    const tryButton = ui.button('Thử', () => {
+      ui.shopPreview={...ui.shopPreview,[goods.containerType===4?'avatarId':'decorateId']:goods.itemId};
+      ui.render();
+    }, {testId:'shop-try-'+goods.itemId, className:'m81345-shop-try-pill', title:'Mặc thử '+name});
+    const card = createShopCardShell(name, {col, row, isNew: ui.page === 0 && index === 0, headerAction: tryButton});
     card.dataset.goodsId=String(goods.goodsId);card.dataset.itemId=String(goods.itemId);
-    card.append(panelArt(ui,P+'shop/bigGoodsCard.png',-2,-2));
-    const title=nativeLabel(name,10,13,230,24,{align:'center',className:'m84-shop-card-name'});title.title=name;card.append(title);
+
+    const cardBody = element('div', null, 'm81345-shop-card-body');
+    const leftCol = element('div', null, 'm81345-shop-col-left');
     const asset=goods.containerType===4?characterAsset(ui,goods.itemId):decorationAsset(ui,goods.itemId,'icon');
-    if(state.owned){
-      // Preserve the existing HTML5 equip action as a transparent art hit area;
-      // the current native 70M goods branch intentionally has no buy/repay row.
-      const equip=ui.button('',()=>ui.perform(()=>ui.client.useCosmetic(goods.containerType,state.item.slotNo),'Đã thay đổi diện mạo.'),{
-        disabled:state.equipped||!ui.canMutate(),testId:`shop-equip-${goods.itemId}`,className:'m84-native-button m84-art-hit',
-        title:state.equipped?'Đang dùng':'Sử dụng '+name});
-      equip.dataset.nativeSkin='true';equip.setAttribute('aria-label',state.equipped?'Đang dùng '+name:'Sử dụng '+name);
-      card.append(at(equip,37,41,asset?.width||180,asset?.height||240));if(asset)equip.append(panelArt(ui,asset));
-    }else if(asset)card.append(panelArt(ui,asset,37,41));
-    const tryButton=nativeButton(ui,{skin:P+'title/button_view3_t.png',label:'Thử '+name,x:185,y:9,
-      testId:'shop-try-'+goods.itemId,onClick:()=>{ui.shopPreview={...ui.shopPreview,[goods.containerType===4?'avatarId':'decorateId']:goods.itemId};ui.render();}});
-    card.append(tryButton);
-    const bonuses=nativeCharacterBonus(ui.assets.accountPresentation,{[goods.containerType===4?'avatarId':'decorateId']:goods.itemId},goods.containerType===4?'avatar':'decoration');
-    if(bonuses)card.append(nativeLabel(bonuses,0,281,250,22,{align:'center',size:12,color:'#ff6600'}));
-    const price=at(element('div',null,'m84-shop-price'),20,302,230,26);
-    if(state.owned)price.append(element('span','Đã sở hữu'));
-    else {
-      const coin=panelAsset(ui,P+`shop/${goods.coinType===1?'money':goods.coinType===3?'coupon':'diamond'}.png`);
-      if(coin){const image=panelArt(ui,coin);Object.assign(image.style,{position:'static',width:`${coin.width}px`,height:`${coin.height}px`});price.append(image);}
-      price.append(element('span',comma(goods.price)));
-      const buy=nativeButton(ui,{skin:P+'shop/button_buy_t.png',label:'Mua '+name,x:32,y:336,testId:`shop-buy-${goods.itemId}`,
-        disabled:!state.affordable||!ui.canMutate(),title:state.affordable?'Mua '+name:'Chưa đủ '+currencyName(goods.coinType)+'.',
-        onClick:()=>ui.confirm('Mua '+name,`Sở hữu vĩnh viễn · ${numberText(goods.price)} ${currencyName(goods.coinType)}. Số dư hiện tại: ${numberText(state.balance)} ${currencyName(goods.coinType)}.`,
-          ()=>ui.client.purchaseCosmetic({...goods,kind:1,count:1}),{kind:'shop',goods,purchaseState:()=>purchaseState(ui.snapshot.meta,goods),image:asset,
-            button:'Mua',success:'Đã mua. Vật phẩm đã có trong kho.'})});
-      card.append(buy);
+    const previewCell = element('div', null, 'm81345-shop-item-cell-v2');
+    previewCell.style.width = '78px'; previewCell.style.height = '86px';
+    if (asset) {
+      const aw = goods.containerType === 4 ? 62 : 70;
+      const ah = goods.containerType === 4 ? 82 : 70;
+      previewCell.append(panelArt(ui, asset, (78 - aw) / 2, (86 - ah) / 2, aw, ah));
+    } else {
+      previewCell.append(element('span', '✨', 'm81345-shop-icon-fallback'));
     }
-    card.append(price);cards.append(card);
+    leftCol.append(previewCell);
+
+    const rightCol = element('div', null, 'm81345-shop-col-right');
+    const bonuses = nativeCharacterBonus(ui.assets.accountPresentation,{[goods.containerType===4?'avatarId':'decorateId']:goods.itemId},goods.containerType===4?'avatar':'decoration');
+    const descText = bonuses || (goods.containerType === 4 ? 'Trang phục nhân vật vĩnh viễn.' : 'Khung nền trang trí hồ sơ.');
+    rightCol.append(element('p', descText, 'm81345-shop-description-v2' + (bonuses ? ' is-bonus' : '')));
+
+    const actions = element('div', null, 'm81345-shop-actions-v2');
+    if (state.owned) {
+      rightCol.append(element('div', 'Đã sở hữu vĩnh viễn', 'm81345-shop-price-pill-v2 m81345-shop-owned-pill'));
+      actions.append(ui.button(state.equipped ? 'Đang dùng' : 'Trang bị', () => ui.perform(() => ui.client.useCosmetic(goods.containerType, state.item.slotNo), 'Đã thay đổi diện mạo.'), {
+        disabled: state.equipped || !ui.canMutate(),
+        testId: `shop-equip-${goods.itemId}`,
+        className: 'm81345-shop-equip-btn',
+        title: state.equipped ? 'Đang sử dụng' : 'Sử dụng ' + name,
+      }));
+    } else {
+      rightCol.append(createShopPriceBar(goods.coinType, goods.price));
+      const buyBtn = ui.button('', () => ui.confirm('Mua ' + name,
+        `Sở hữu vĩnh viễn · ${numberText(goods.price)} ${currencyName(goods.coinType)}. Số dư hiện tại: ${numberText(state.balance)} ${currencyName(goods.coinType)}.`,
+        () => ui.client.purchaseCosmetic({...goods, kind: 1, count: 1}),
+        {kind: 'shop', goods, purchaseState: () => purchaseState(ui.snapshot.meta, goods), image: asset, button: 'Mua', success: 'Đã mua. Vật phẩm đã có trong kho.'}), {
+        disabled: !state.affordable || !ui.canMutate(),
+        testId: `shop-buy-${goods.itemId}`,
+        className: 'm81345-shop-buy-btn',
+        title: state.affordable ? 'Mua ' + name : 'Chưa đủ ' + currencyName(goods.coinType) + '.',
+      });
+      buyBtn.append(element('span', '🛒', 'm81345-shop-buy-ico'), element('span', 'MUA'));
+      actions.append(buyBtn);
+    }
+    rightCol.append(actions);
+    cardBody.append(leftCol, rightCol);
+    card.append(cardBody);
+    cards.append(card);
   }
   body.append(cards,ui.nativePager('shop',pages,body));
-  if(!rows.length)body.append(at(note('Không tìm thấy vật phẩm.'),250,160,700,28));
+  if(!rows.length)body.append(at(note('Không tìm thấy vật phẩm phù hợp.'),250,174,700,28));
   renderNormalShopRecovery(ui,body,{shop:true});
   }
-  const showSearch=()=>{ui.shopSearchOpen=true;ui.render();ui.host.querySelector('[data-account-field="shop-search"]')?.focus();};
-  body.addEventListener('keydown',event=>{if(event.key==='/'&&!['INPUT','TEXTAREA'].includes(event.target.tagName)){event.preventDefault();showSearch();}});
-  const searchButton=ui.button('Tìm tên vật phẩm',showSearch,{testId:'shop-search-open',className:'m84-screen-reader-action'});
+  body.addEventListener('keydown',event=>{if(event.key==='/'&&!['INPUT','TEXTAREA'].includes(event.target.tagName)){event.preventDefault();searchInput.focus();}});
+  const searchButton=ui.button('Tìm tên vật phẩm',()=>searchInput.focus(),{testId:'shop-search-open',className:'m84-screen-reader-action'});
   searchButton.setAttribute('aria-keyshortcuts','/');body.append(searchButton);
-  if(ui.shopSearchOpen){
-    const box=at(element('div',null,'m84-shop-search'),540,97,440,34);box.setAttribute('role','search');
-    const input=textInput(ui.query,{placeholder:'Tìm theo tên…',maxLength:80});input.dataset.accountField='shop-search';input.setAttribute('aria-label','Tìm vật phẩm');
-    input.addEventListener('input',()=>{ui.query=input.value;ui.page=0;ui.render();});
-    const close=()=>{ui.shopSearchOpen=false;ui.query='';ui.page=0;ui.render();ui.host.querySelector('[data-testid="shop-filter-all"]')?.focus();};
-    box.append(input,ui.button('Đóng',close,{testId:'shop-search-close'}));box.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();event.preventDefault();close();}});body.append(box);
-  }
 }

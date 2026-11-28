@@ -1,0 +1,410 @@
+/* BangBang Events Hub, Calendar Check-In, Lucky Wheel, Quests & Online Friends */
+.m8-events-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 14, 28, 0.72);
+  backdrop-filter: blur(2px);
+}
+.m8-events-panel {
+  color: #e9f8ff;
+  font: 13px Tahoma, Arial, sans-serif;
+}
+.m8-events-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 15px;
+  margin: 0;
+  text-align: center;
+  font: 900 20px "Trebuchet MS", Tahoma, Arial, sans-serif;
+  color: #ffea78;
+  text-shadow: 0 2px 4px #022138, 0 0 12px rgba(255, 204, 60, 0.45);
+  letter-spacing: 1px;
+  pointer-events: none;
+}
+.m8-events-tabs {
+  position: absolute;
+  left: 26px;
+  top: 56px;
+  right: 26px;
+  display: flex;
+  gap: 8px;
+}
+.m8-events-tab {
+  flex: 1;
+  height: 34px;
+  border-radius: 8px 8px 0 0;
+  border: 1.5px solid #5bc8fa;
+  border-bottom: none;
+  background: linear-gradient(180deg, #0b5d8c, #063959);
+  color: #bfeaff;
+  font: bold 13px Tahoma, Arial, sans-serif;
+  cursor: pointer;
+  position: relative;
+  transition: filter 0.12s ease;
+}
+.m8-events-tab:hover { filter: brightness(1.12); }
+.m8-events-tab.is-active {
+  background: linear-gradient(180deg, #ffba38, #d86200);
+  border-color: #fff2a8;
+  color: #fff;
+  text-shadow: 0 1px 2px #582100;
+}
+.m8-events-tab-dot {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff2d2d;
+  border: 1px solid #fff;
+  box-shadow: 0 0 6px #ff2d2d;
+}
+.m8-events-body {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  top: 90px;
+  bottom: 48px;
+  padding: 14px 16px;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(180deg, rgba(6, 56, 90, 0.94), rgba(4, 34, 58, 0.96));
+  border: 1.5px solid #5bc8fa;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  box-sizing: border-box;
+}
+.m8-events-notice {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  bottom: 12px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: rgba(3, 32, 54, 0.9);
+  border: 1px solid rgba(110, 212, 255, 0.45);
+  color: #fff19c;
+  font: bold 12px Tahoma, Arial, sans-serif;
+  text-align: center;
+}
+.m8-events-notice.is-error { color: #ff9c92; border-color: #ff6e62; }
+
+/* Calendar Check-In */
+.m8-checkin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(3, 30, 50, 0.72);
+  border: 1px solid rgba(102, 206, 255, 0.35);
+}
+.m8-checkin-head h3 {
+  margin: 0;
+  color: #ffe875;
+  font: 900 17px Tahoma, Arial, sans-serif;
+}
+.m8-checkin-reward-preview {
+  color: #aef0ff;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.m8-events-claim-btn {
+  padding: 7px 18px;
+  border-radius: 8px;
+  border: 1.5px solid #e6ffad;
+  background: linear-gradient(180deg, #56d636, #1f8e0c);
+  color: #fff;
+  font: 900 13px Tahoma, Arial, sans-serif;
+  text-shadow: 0 1px 2px #0b3a00;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(31, 142, 12, 0.45);
+}
+.m8-events-claim-btn:hover:not(:disabled) { filter: brightness(1.12); transform: scale(1.03); }
+.m8-events-claim-btn:disabled {
+  background: linear-gradient(180deg, #546b7a, #374a57);
+  border-color: #829baa;
+  color: #bfd0da;
+  text-shadow: none;
+  box-shadow: none;
+  cursor: default;
+}
+.m8-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.m8-calendar-dow {
+  text-align: center;
+  font: bold 11px Tahoma, Arial, sans-serif;
+  color: #8ce4ff;
+  padding-bottom: 2px;
+}
+.m8-calendar-cell {
+  position: relative;
+  height: 44px;
+  border-radius: 6px;
+  background: rgba(7, 68, 108, 0.75);
+  border: 1px solid rgba(98, 200, 245, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font: bold 12px Tahoma, Arial, sans-serif;
+  color: #d6f3ff;
+}
+.m8-calendar-cell.is-empty { background: transparent; border-color: transparent; }
+.m8-calendar-cell.is-checked {
+  background: linear-gradient(180deg, rgba(38, 148, 48, 0.78), rgba(19, 96, 26, 0.88));
+  border-color: #93ff82;
+  color: #fff;
+}
+.m8-calendar-cell.is-today:not(.is-checked) {
+  background: linear-gradient(180deg, rgba(255, 166, 28, 0.85), rgba(196, 86, 0, 0.9));
+  border: 2px solid #fff28e;
+  color: #fff;
+  box-shadow: 0 0 10px rgba(255, 200, 50, 0.65);
+}
+.m8-calendar-mark {
+  font-size: 11px;
+  color: #caff9d;
+}
+.m8-milestones-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.m8-milestone-card {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(4, 38, 62, 0.88);
+  border: 1px solid #4eb5e6;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: center;
+}
+.m8-milestone-card strong { color: #ffe875; font-size: 12px; }
+.m8-milestone-card span { font-size: 11px; color: #bfeaff; line-height: 1.3; flex: 1; }
+
+/* Newbie / Daily / Quests lists */
+.m8-events-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.m8-events-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(4, 38, 62, 0.88);
+  border: 1px solid rgba(98, 202, 250, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.m8-events-card-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.m8-events-card-info strong { color: #ffe875; font-size: 13px; }
+.m8-events-card-info span { color: #ccefff; font-size: 12px; line-height: 1.35; }
+.m8-events-card-info small { color: #84d6f8; font-size: 11px; }
+
+/* Giftcode box */
+.m8-giftcode-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(3, 28, 48, 0.85);
+  border: 1px solid #5ac8fa;
+}
+.m8-giftcode-box h4 { margin: 0 0 8px; color: #ffe875; font-size: 14px; }
+.m8-giftcode-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.m8-giftcode-row input {
+  flex: 1;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid #63cdf8;
+  background: #04253d;
+  color: #fff7b5;
+  font: bold 13px Tahoma, Arial, sans-serif;
+  text-transform: uppercase;
+}
+.m8-giftcode-hints { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11px; color: #9de4ff; }
+.m8-giftcode-pill {
+  padding: 3px 8px;
+  border-radius: 12px;
+  border: 1px solid #76d8ff;
+  background: #0a5480;
+  color: #fff5a8;
+  font: bold 11px Tahoma, Arial, sans-serif;
+  cursor: pointer;
+}
+.m8-giftcode-pill:hover { filter: brightness(1.18); }
+
+/* Lucky Wheel */
+.m8-wheel-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 20px;
+  padding: 6px 10px;
+}
+.m8-wheel-stage {
+  position: relative;
+  width: 280px;
+  height: 280px;
+  flex: none;
+}
+.m8-wheel-pointer {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 12px solid transparent;
+  border-right: 12px solid transparent;
+  border-top: 22px solid #ffe44d;
+  filter: drop-shadow(0 2px 4px #000);
+  z-index: 5;
+}
+.m8-wheel-disc {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 6px solid #ffd859;
+  box-shadow: 0 0 22px rgba(255, 200, 40, 0.5), inset 0 0 12px rgba(0, 0, 0, 0.45);
+  background: conic-gradient(
+    #0e72a8 0deg 45deg,
+    #185380 45deg 90deg,
+    #0f829c 90deg 135deg,
+    #185380 135deg 180deg,
+    #0e72a8 180deg 225deg,
+    #185380 225deg 270deg,
+    #0f829c 270deg 315deg,
+    #b84800 315deg 360deg
+  );
+  transition: transform 3.2s cubic-bezier(0.12, 0.85, 0.18, 1);
+  position: relative;
+}
+.m8-wheel-slice-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 112px;
+  margin-left: -56px;
+  margin-top: -10px;
+  transform-origin: center center;
+  text-align: center;
+  font: bold 10px/1.2 Tahoma, Arial, sans-serif;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+.m8-wheel-spin-btn {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  border: 3px solid #fff3b0;
+  background: linear-gradient(180deg, #ff991a, #cf4800);
+  color: #fff;
+  font: 900 13px Tahoma, Arial, sans-serif;
+  text-shadow: 0 1px 2px #4a1400;
+  cursor: pointer;
+  z-index: 4;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+.m8-wheel-spin-btn:hover:not(:disabled) { filter: brightness(1.12); transform: translate(-50%, -50%) scale(1.05); }
+.m8-wheel-spin-btn:disabled { opacity: 0.65; cursor: default; }
+.m8-wheel-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.m8-wheel-info h3 { margin: 0; color: #ffe875; font-size: 16px; }
+.m8-wheel-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  font-size: 11px;
+  color: #d6f4ff;
+}
+.m8-wheel-legend-item {
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(3, 30, 50, 0.72);
+  border: 1px solid rgba(102, 206, 255, 0.3);
+}
+
+/* Lobby Top Event Dock */
+.m8-lobby-event-bar {
+  position: absolute;
+  top: 66px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+  z-index: 15;
+}
+.m8-lobby-event-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 72px;
+  padding: 5px 7px;
+  border-radius: 10px;
+  border: 1.5px solid #ffe07d;
+  background: linear-gradient(180deg, rgba(9, 76, 118, 0.92), rgba(4, 42, 70, 0.95));
+  color: #fff6b8;
+  font: bold 10px/1.15 Tahoma, Arial, sans-serif;
+  text-shadow: 0 1px 2px #000;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 14, 30, 0.55);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.m8-lobby-event-btn:hover { transform: translateY(-2px); filter: brightness(1.15); }
+.m8-lobby-event-btn img { width: 30px; height: 30px; object-fit: contain; pointer-events: none; }
+.m8-lobby-event-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ff2c2c;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 6px #ff2c2c;
+}
+
+/* Online Friends Dialog */
+.m8-friends-list { display: flex; flex-direction: column; gap: 8px; }
+.m8-friends-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(4, 40, 66, 0.9);
+  border: 1px solid rgba(98, 202, 250, 0.45);
+}
+.m8-friends-meta strong { color: #ffe875; font-size: 14px; margin-right: 8px; }
+.m8-friends-meta span { font-size: 12px; color: #9ce6ff; }
+.m8-friends-actions { display: flex; gap: 6px; }

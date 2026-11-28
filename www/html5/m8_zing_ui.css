@@ -752,3 +752,170 @@ body .m811-create-form select {
   color: #96ecff !important;
   text-shadow: 0 1px 2px #001c30 !important;
 }
+
+/* 5. BangBang Dark Frosted-Glass Login Card (matching netzone.id.vn) */
+.m8-dark-login-bg {
+  object-fit: cover !important;
+}
+.m8-dark-login-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 48%, rgba(56, 14, 10, 0.25) 0%, rgba(28, 7, 5, 0.62) 100%);
+  pointer-events: none;
+}
+.m8-dark-login-logo {
+  position: absolute;
+  left: 50%;
+  top: 22px;
+  transform: translateX(-50%);
+  width: 240px;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72));
+  z-index: 4;
+}
+.m8-dark-login-card {
+  position: absolute;
+  left: 50%;
+  top: 102px;
+  transform: translateX(-50%);
+  width: 374px;
+  padding: 22px 26px 20px;
+  box-sizing: border-box;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 212, 118, 0.45);
+  background: linear-gradient(165deg, rgba(78, 19, 16, 0.92) 0%, rgba(124, 37, 18, 0.86) 100%);
+  backdrop-filter: blur(13px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 224, 150, 0.28);
+  color: #fff5e2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 5;
+  font-family: Tahoma, Arial, sans-serif;
+}
+.m8-dark-login-eyebrow {
+  text-align: center;
+  font: 900 11px Tahoma, Arial, sans-serif;
+  letter-spacing: 2px;
+  color: #ffd982;
+}
+.m8-dark-login-heading {
+  margin: 0;
+  text-align: center;
+  font: 900 22px "Trebuchet MS", Tahoma, Arial, sans-serif;
+  color: #ffffff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+.m8-dark-login-sub {
+  margin: -4px 0 4px;
+  text-align: center;
+  font: 12px/1.4 Tahoma, Arial, sans-serif;
+  color: #f3d5be;
+}
+.m8-dark-login-card .m8-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+}
+.m8-dark-login-card .m8-field > span {
+  font: bold 12px Tahoma, Arial, sans-serif;
+  color: #ffe6b8;
+}
+.m8-dark-login-card input[type="text"],
+.m8-dark-login-card input[type="password"] {
+  width: 100%;
+  height: 38px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 200, 110, 0.45);
+  background: rgba(32, 9, 8, 0.72);
+  color: #ffffff;
+  font: 13px Tahoma, Arial, sans-serif;
+  outline: none;
+}
+.m8-dark-login-card input:focus {
+  border-color: #ffd866;
+  box-shadow: 0 0 0 2px rgba(255, 210, 90, 0.25);
+}
+.m8-dark-login-card input::placeholder {
+  color: #b78e7b;
+}
+.m8-dark-pass-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.m8-dark-pass-wrap input {
+  padding-right: 54px !important;
+}
+.m8-dark-pass-toggle {
+  position: absolute;
+  right: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 210, 128, 0.35);
+  background: rgba(92, 29, 20, 0.85);
+  color: #ffe8b0;
+  font: bold 11px Tahoma, Arial, sans-serif;
+  cursor: pointer;
+}
+.m8-dark-pass-toggle:hover { filter: brightness(1.16); }
+.m8-dark-login-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #eed3bd;
+  margin-top: 2px;
+}
+.m8-dark-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.m8-dark-remember input {
+  width: 14px;
+  height: 14px;
+  accent-color: #ffb830;
+}
+.m8-dark-direct {
+  color: #ffd982;
+  opacity: 0.9;
+}
+.m8-dark-login-submit {
+  margin-top: 4px;
+  width: 100%;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid #fff2b2;
+  background: linear-gradient(180deg, #ffcf4d 0%, #f19118 100%);
+  color: #3d1600;
+  font: 900 15px Tahoma, Arial, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(241, 145, 24, 0.42);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.m8-dark-login-submit:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+.m8-dark-login-submit:disabled { opacity: 0.65; cursor: default; }
+.m8-dark-login-secondary {
+  width: 100%;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 212, 128, 0.35);
+  background: rgba(46, 12, 10, 0.58);
+  color: #ffe6b8;
+  font: bold 12px Tahoma, Arial, sans-serif;
+  cursor: pointer;
+}
+.m8-dark-login-secondary:hover { background: rgba(68, 18, 14, 0.8); }
+.m8-dark-login-footnote {
+  margin: 0;
+  text-align: center;
+  font: 11px/1.35 Tahoma, Arial, sans-serif;
+  color: #e6c5ad;
+}

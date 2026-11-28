@@ -1,5 +1,6 @@
 import {M81332Connection} from './m81332_economy_connection.js';
 import {ROOMS_REQUEST,encodeRoomsRequest,createRoomsState,applyRoomsReply,roomSeat,isManagedWaitingRoom} from './m81337_rooms_protocol.js';
+import {EVENTS_REQUEST,encodeEventsRequest} from './m8_events_protocol.js';
 
 const allPhases=['lobby','room','selecting','loading','scene'];
 const actionsPhases=action=>['status','subscribe','list'].includes(action)?allPhases
@@ -8,14 +9,17 @@ const actionsPhases=action=>['status','subscribe','list'].includes(action)?allPh
 
 /** Shared-room metadata and commands. Only native packets move play.phase. */
 export class M81337Connection extends M81332Connection{
-  emptyState(){return {...super.emptyState(),multiplayer:createRoomsState()};}
-  withOutside(snapshot){return {...super.withOutside(snapshot),multiplayer:this.cachedView('multiplayer',this.state.multiplayer,structuredClone)};}
+  emptyState(){return {...super.emptyState(),multiplayer:createRoomsState(),events:null};}
+  withOutside(snapshot){return {...super.withOutside(snapshot),multiplayer:this.cachedView('multiplayer',this.state.multiplayer,structuredClone),events:this.cachedView('events',this.state.events,structuredClone)};}
   async connect(credentials=null,automatic=false){
     const expected=this.generation+1,ok=await super.connect(credentials,automatic);
     if(ok&&this.generation===expected&&this.state.phase==='ready'){
       try{
         await this.roomCommand('status');
-        if(this.generation===expected&&this.state.phase==='ready'&&this.state.play.phase==='lobby')await this.refreshHall();
+        if(this.generation===expected&&this.state.phase==='ready'&&this.state.play.phase==='lobby'){
+          await this.refreshHall();
+          this.eventsCommand('status').catch(()=>{});
+        }
       }
       catch(error){if(this.generation===expected){this.state.play.error=error.message;this.update();}}
     }
@@ -23,6 +27,12 @@ export class M81337Connection extends M81332Connection{
   }
   receive(packet,role,generation){
     if(generation!==this.generation)return;
+    if(role==='GATE'&&packet.type==='playerEvents'){
+      const ev=packet.playerEvents,pending=this.eventRequests?.get(ev?.request_id);
+      if(ev?.ok&&ev.events&&(pending?.generation===generation||!ev.request_id)){
+        this.state.events=ev.events;
+      }
+    }
     if(role==='GATE'&&packet.type==='multiplayerRooms'){
       const value=packet.rooms,pending=this.roomRequests?.get(value.request_id);
       if(value.action==='changed'||pending?.generation===generation
@@ -103,4 +113,21 @@ export class M81337Connection extends M81332Connection{
   declineRoomInvitation(invite_id){return this.roomCommand('decline',{invite_id});}
   async startRanked(){await this.ensureRoomSupport();return this.roomCommand('rank_queue');}
   cancelRanked(){return this.roomCommand('rank_cancel');}
+  eventsCommand(action,values={}){
+    return this.action('events-'+action,['lobby','room'],async(gate,generation)=>{
+      const request_id=globalThis.crypto.randomUUID(),accountId=this.state.accountId;
+      this.eventRequests??=new Map();this.eventRequests.set(request_id,{generation,accountId,action});
+      const frame=encodeEventsRequest(action,request_id,values);
+      try{
+        const packet=await this.request(gate,frame,p=>p.type==='playerEvents'&&p.playerEvents?.request_id===request_id
+          ||p.type==='systemError'&&p.requestId===EVENTS_REQUEST,'đồng bộ sự kiện',15000);
+        if(generation!==this.generation||accountId!==this.state.accountId)return null;
+        if(packet.type==='systemError')throw new Error(packet.params?.join('\n')||'Không thực hiện được thao tác sự kiện.');
+        const reply=packet.playerEvents;
+        if(!reply.ok)throw new Error(reply.error?.message||'Thao tác sự kiện thất bại.');
+        if(reply.events){this.state.events=reply.events;this.update();}
+        return reply;
+      }finally{this.eventRequests.delete(request_id);}
+    });
+  }
 }
