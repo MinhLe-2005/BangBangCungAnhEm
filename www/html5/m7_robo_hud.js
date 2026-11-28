@@ -347,11 +347,28 @@ export class RoboHud {
       event.preventDefault(); event.stopPropagation();
       const content = this.chatInput.value.trim();
       if (content && this.onChat && this.last?.connected) this.onChat({text: content, channel: 64});
-      this.chatInput.value = ''; this.chatForm.hidden = true;
+      this.chatInput.value = '';
+      this.chatInput.blur();
+      this.chatForm.hidden = true;
+    });
+    this.listen(this.chatInput, 'keydown', event => {
+      if (event.key === 'Escape' || (event.key === 'Enter' && !this.chatInput.value.trim())) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.chatInput.value = '';
+        this.chatInput.blur();
+        this.chatForm.hidden = true;
+      }
     });
     this.listen(this.document, 'keyup', event => {
       if (this.root.hidden || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
-      if (event.key === 'Escape') { this.clearSkillHover(); this.chatForm.hidden = true; this.settingsMenu.hidden = true; return; }
+      if (event.key === 'Escape') {
+        this.clearSkillHover();
+        this.chatInput.blur();
+        this.chatForm.hidden = true;
+        this.settingsMenu.hidden = true;
+        return;
+      }
       if (event.key !== 'Enter' || event.defaultPrevented
           || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(event.target?.tagName || '')) return;
       this.onInteraction?.(); this.chatForm.hidden = false;

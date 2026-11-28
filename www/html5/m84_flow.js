@@ -48,20 +48,26 @@ function createChat(ui,isRoom){
   let activeTab=isRoom?'room':'all';
   const tabButtons=[];
   const channelLabel=label(isRoom?'Phòng':'Thế giới',26,10,76,19,'m84-chat-channel');
+  channelLabel.style.cursor='pointer';
+  channelLabel.title='Bấm để đổi kênh chat (Thế giới / Phe ta)';
   const log=at(element('div',null,'m84-chat-log'),30,28,398,120);log.setAttribute('role','log');
 
   const renderLog=()=>{
     const rows=liveChat.messagesFor(activeTab);
     if(!rows.length){
-      log.replaceChildren(element('div',isRoom?'Phòng chờ đã mở chat! Gõ tin nhắn bên dưới để trò chuyện.':'Kênh Thế giới đã sẵn sàng! Chúc các Chỉ huy chiến thắng!','m84-chat-empty'));
+      const emptyNote = activeTab==='team'?'Kênh Phe ta đã mở! Trò chuyện chiến thuật với đồng đội tại đây.'
+        : activeTab==='room'?'Phòng chờ đã mở chat! Gõ tin nhắn bên dưới để trò chuyện.'
+        : 'Kênh Thế giới đã sẵn sàng! Chúc các Chỉ huy chiến thắng!';
+      log.replaceChildren(element('div',emptyNote,'m84-chat-empty'));
       return;
     }
     const stickBottom=log.scrollHeight-log.scrollTop-log.clientHeight<36;
     const frag=document.createDocumentFragment();
     for(const msg of rows){
       const line=element('div',null,'m84-chat-row');
-      const isRm=String(msg.channel||'').startsWith('room:');
-      const tag=element('span',msg.system?'[Hệ thống]':isRm?'[Phòng]':'[Thế giới]',`m84-chat-tag${msg.system?' is-sys':isRm?' is-room':''}`);
+      const isTm=String(msg.channel||'').includes('team:') || String(msg.channel||'').startsWith('battle:') || String(msg.channel||'').startsWith('team:');
+      const isRm=String(msg.channel||'').startsWith('room:') && !isTm;
+      const tag=element('span',msg.system?'[Hệ thống]':isTm?'[Phe ta]':isRm?'[Phòng]':'[Thế giới]',`m84-chat-tag${msg.system?' is-sys':isTm?' is-team':isRm?' is-room':''}`);
       line.append(tag);
       if(!msg.system){
         const sender=element('span',`${msg.sender}:`, `m84-chat-sender${msg.vipLevel>0?' is-vip':''}`);
@@ -82,11 +88,17 @@ function createChat(ui,isRoom){
       if(skin&&tab.firstChild)tab.firstChild.src=skin.url;
       tab.setAttribute('aria-pressed',String(selected));
     });
-    setText(channelLabel,activeTab==='room'?'Phòng':'Thế giới');
+    setText(channelLabel,activeTab==='team'?'Phe ta':activeTab==='room'?'Phòng':'Thế giới');
     renderLog();
   };
 
-  [['Tổng','all',true],['Room','room',isRoom],['Team','team',false],['Guild','guild',false],['Chat riêng','pm',false]].forEach(([text,code,enabled],i)=>{
+  channelLabel.addEventListener('click',()=>{
+    if(activeTab==='all')selectTab('team');
+    else if(activeTab==='team')selectTab(isRoom?'room':'all');
+    else selectTab('all');
+  });
+
+  [['Tổng','all',true],['Phe ta','team',true],['Phòng','room',isRoom],['Quân đoàn','guild',false],['Riêng','pm',false]].forEach(([text,code,enabled],i)=>{
     const selected=code===activeTab;
     const tab=button(ui,selected?'chat_channel_select':'chat_channel_item',text,enabled?()=>selectTab(code):null,31+i*71,1);
     tab.append(label(text,0,1,69,24,'m84-chat-tab-label'));
@@ -112,11 +124,40 @@ function createChat(ui,isRoom){
   input.classList.add('m84-chat-live-input');
   input.setAttribute('aria-label','Nhập tin nhắn chat');
   const submitChat=()=>{
-    const val=input.value.trim();if(!val)return;
-    input.value='';
-    liveChat.send(activeTab==='room'?'room':'world',val);
+    const val=input.value.trim();
+    if(val){
+      input.value='';
+      liveChat.send(activeTab==='team'?'team':activeTab==='room'?'room':'world',val);
+    }
+    input.blur();
   };
-  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();submitChat();}});
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){
+      e.preventDefault();
+      e.stopPropagation();
+      submitChat();
+    } else if(e.key==='Escape'){
+      e.preventDefault();
+      e.stopPropagation();
+      input.value='';
+      input.blur();
+    }
+  });
+  const onDocKey=e=>{
+    if(!root.isConnected){
+      document.removeEventListener('keydown',onDocKey);
+      return;
+    }
+    if(e.key==='Enter'&&document.activeElement!==input){
+      const tag=document.activeElement?.tagName;
+      if(!['INPUT','TEXTAREA','SELECT','BUTTON'].includes(tag)){
+        e.preventDefault();
+        input.focus();
+      }
+    }
+  };
+  document.addEventListener('keydown',onDocKey);
+
   const sendBtn=button(ui,'chat_enter','Gửi tin nhắn',submitChat,397,10,{width:29,height:19,className:'m84-chat-send-btn'});
   inputWrap.append(input,sendBtn);
   root.append(inputWrap);

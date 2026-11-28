@@ -162,9 +162,14 @@ export function openNormalShopPurchase(ui,offer){
   if(!canUseNormalShop(ui)||!offer?.available)return;
   openDialog(ui,{mode:'buy',goods:structuredClone(offer),payment:offer.payments[0].key,quantity:1});
 }
-export function openNormalShopBox(ui,item,container){
+export function openNormalShopBox(ui,item,container,{targetBatch=1}={}){
   if(!canUseNormalShop(ui)||!normalShopBox(ui,item.templateId))return;
   openDialog(ui,{mode:'open_box',item:structuredClone(item),container,quantity:1});
+  if(targetBatch>1){
+    setTimeout(()=>{
+      if(ui.confirmation&&ui.confirmation.mode==='open_box')openBatchBoxes(ui,ui.confirmation,targetBatch);
+    },50);
+  }
 }
 export function openNormalShopRecovery(ui){
   if(!canRecover(ui))return;
@@ -245,6 +250,12 @@ export function appendNormalShopBoxAction(ui,detail,item,container){
   detail.append(ui.button('Mở 1 '+(box.mode==='random'?'hộp':'gói quà'),()=>openNormalShopBox(ui,item,container),{
     testId:'inventory-open-box',disabled:!canUseNormalShop(ui)||protectedItem,
     title:protectedItem?'Vật phẩm đang khóa, có thời hạn hoặc đang sử dụng.':canUseNormalShop(ui)?'Xem phần thưởng và mở hộp.':blocker(ui)}));
+  if(item.count>1){
+    const multi=Math.min(10,item.count);
+    detail.append(ui.button(`Mở liên tục ${multi} `+(box.mode==='random'?'hộp':'gói quà'),()=>openNormalShopBox(ui,item,container,{targetBatch:multi}),{
+      testId:'inventory-open-box-multi',disabled:!canUseNormalShop(ui)||protectedItem,
+      title:`Tự động mở ${multi} hộp liên tiếp và tổng hợp phần thưởng.`}));
+  }
 }
 function dialogIntent(value){
   return canonicalShopIntent(value.mode==='buy'?{kind:'buy',goods_id:value.goods.goodsId,payment:value.payment,quantity:value.quantity}
@@ -328,6 +339,67 @@ function boxDetails(parent,box){
   if(box.mode==='random'){
     parent.append(rewardList(box.main_rewards,'Phần thưởng chính · 10%'),rewardList(box.material_rewards,'Nguyên liệu ngẫu nhiên · 90%'));
   }else parent.append(rewardList(box.fixed_rewards,'Nội dung gói quà'));
+}
+
+function findRemainingBox(ui, value) {
+  if (value.mode !== 'open_box' || !value.item) return null;
+  const containerId = String(value.container || 2);
+  const items = ui.snapshot?.meta?.containers?.[containerId]?.items || [];
+  return items.find(i => Number(i.templateId) === Number(value.item.templateId) && i.count > 0 && i.lifeTime === 0 && (!Number.isInteger(i.extFlag) || (i.extFlag & ~17) === 0)) || null;
+}
+
+async function openNextOne(ui, value) {
+  const currentItem = findRemainingBox(ui, value);
+  if (!currentItem) return;
+  value.item = structuredClone(currentItem);
+  value.preview = null;
+  value.stage = 'choose';
+  value.notice = '';
+  await runOneStepOrAction(ui, value, 'apply');
+}
+
+async function openBatchBoxes(ui, value, totalCount) {
+  if (!currentDialog(ui, value) || value.busy) return;
+  const allRewards = [];
+  value.busy = true;
+  ui.render();
+  try {
+    for (let step = 1; step <= totalCount; step++) {
+      const currentItem = findRemainingBox(ui, value);
+      if (!currentItem || currentItem.count <= 0) break;
+      value.item = structuredClone(currentItem);
+      value.preview = null;
+      value.notice = `Đang mở liên tục (${step}/${totalCount})…`;
+      ui.render();
+      const prepared = await ui.client.prepareShop(dialogIntent(value));
+      if (!currentDialog(ui, value)) return;
+      if (!prepared) break;
+      const res = prepared.status === 'committed' ? prepared : await ui.client.applyShop(prepared);
+      if (!currentDialog(ui, value)) return;
+      if (res?.receipt?.rewards) {
+        allRewards.push(...res.receipt.rewards);
+      }
+      ui.snapshot = ui.client.snapshot?.() || ui.snapshot;
+    }
+    if (!currentDialog(ui, value)) return;
+    value.stage = 'done';
+    value.preview = null;
+    const summaryText = allRewards.length 
+      ? `Đã mở hoàn tất ${totalCount} hộp! Nhận được: ${allRewards.map(rewardText).join(', ')}.`
+      : 'Đã mở hộp thành công.';
+    value.notice = summaryText;
+    ui.message = summaryText;
+  } catch (err) {
+    if (currentDialog(ui, value)) {
+      value.notice = err?.message || 'Có lỗi trong quá trình mở hộp.';
+    }
+  } finally {
+    if (currentDialog(ui, value)) {
+      value.busy = false;
+      ui.snapshot = ui.client.snapshot?.() || ui.snapshot;
+      ui.render();
+    }
+  }
 }
 
 export function renderNormalShopConfirmation(ui,value){
@@ -437,6 +509,29 @@ export function renderNormalShopConfirmation(ui,value){
       body.append(summary);
     }
 
+    if (value.mode === 'open_box' && value.item.count > 1) {
+      const multiRow = element('div', null, 'm81345-zing-row');
+      multiRow.append(element('span', 'Mở nhiều lần:', 'm81345-zing-label'));
+      const multiGroup = element('div', null, 'm81345-zing-coins');
+      const opts = [1];
+      if (value.item.count >= 5) opts.push(5);
+      if (value.item.count >= 10) opts.push(10);
+      if (!opts.includes(value.item.count) && value.item.count <= 50) opts.push(value.item.count);
+      for (const n of opts) {
+        const pill = element('button', `Mở ${n} hộp`, 'm81345-zing-coin-btn');
+        pill.type = 'button';
+        pill.disabled = value.busy;
+        pill.addEventListener('click', () => {
+          if (!current() || value.busy) return;
+          if (n === 1) runOneStepOrAction(ui, value, 'apply');
+          else openBatchBoxes(ui, value, n);
+        });
+        multiGroup.append(pill);
+      }
+      multiRow.append(multiGroup);
+      body.append(multiRow);
+    }
+
     const box = normalShopBox(ui, value.mode==='buy'?value.goods.boxId||value.goods.itemId:value.item.templateId);
     if (box) {
       const details=element('div',null,'m81345-shop-dialog-details');
@@ -449,7 +544,7 @@ export function renderNormalShopConfirmation(ui,value){
       && Number(ui.snapshot.meta?.character?.currency?.[currencyField(payment.coinType)] || 0) < payment.price * value.quantity;
 
     primary = button(
-      value.mode === 'buy' ? 'Mua ngay' : 'Mở hộp quà',
+      value.mode === 'buy' ? 'Mua ngay' : 'Mở 1 hộp',
       () => runOneStepOrAction(ui, value, 'apply'),
       'normal-shop-confirm',
       !canUseNormalShop(ui) || cantAfford,
@@ -459,12 +554,22 @@ export function renderNormalShopConfirmation(ui,value){
   }else if(value.mode==='recover'&&value.stage!=='done')body.append(note('Không có giao dịch đang chờ.'));
   else if(value.stage==='done') {
     const doneBox = element('div', null, 'm81345-zing-done');
-    doneBox.append(element('h2', 'Giao dịch thành công!'));
+    doneBox.append(element('h2', value.mode === 'open_box' ? 'Mở hộp thành công!' : 'Giao dịch thành công!'));
     body.append(doneBox);
   }
   if(value.notice){const status=note(value.notice);status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.classList.add('m81345-shop-dialog-status');body.append(status);}
   const close=button(value.stage==='done'?'Đóng':'Hủy bỏ',cancel,'normal-shop-cancel');
   if(primary)footer.append(primary);
+  const remainingBox = findRemainingBox(ui, value);
+  if (value.stage === 'done' && value.mode === 'open_box' && remainingBox && remainingBox.count > 0) {
+    const nextBtn = button(`Mở tiếp (còn ${remainingBox.count})`, () => openNextOne(ui, value), 'normal-shop-open-next', false, P + 'public/button_window_green.png');
+    footer.append(nextBtn);
+    if (remainingBox.count >= 2) {
+      const nextBatchCount = Math.min(10, remainingBox.count);
+      const batchBtn = button(`Mở tiếp ${nextBatchCount} hộp`, () => openBatchBoxes(ui, value, nextBatchCount), 'normal-shop-open-batch', false, P + 'public/button_window_green.png');
+      footer.append(batchBtn);
+    }
+  }
   footer.append(close);
   content.append(body,footer);overlay.append(root);overlay.initialFocus=primary && !primary.disabled ? primary : close;
   overlay.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Escape'){event.preventDefault();cancel();}

@@ -128,10 +128,25 @@ export class M86LoadingView {
     const send=this.assets.get('flow.chat_enter');if(send)sendBtn.append(at(assetImage(send),3,4,25,16));
     this.chatFeed=at(element('div',null,'m86-loading-chat-feed'),272,549,456,26);
     const submitLoadingChat=()=>{
-      const txt=input.value.trim();if(!txt)return;
-      input.value='';liveChat.send('battle',txt);
+      const txt=input.value.trim();
+      if(txt){
+        input.value='';
+        liveChat.send('battle',txt);
+      }
+      input.blur();
     };
-    input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();submitLoadingChat();}});
+    input.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){
+        e.preventDefault();
+        e.stopPropagation();
+        submitLoadingChat();
+      } else if(e.key==='Escape'){
+        e.preventDefault();
+        e.stopPropagation();
+        input.value='';
+        input.blur();
+      }
+    });
     sendBtn.addEventListener('click',e=>{e.stopPropagation();submitLoadingChat();});
     const unsubChat=liveChat.subscribe(()=>{
       const recent=liveChat.messagesFor('battle').slice(-1)[0]||liveChat.messagesFor('all').slice(-1)[0];

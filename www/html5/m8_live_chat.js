@@ -66,18 +66,20 @@ export class LiveChatClient {
   }
 
   currentChannels(ctx) {
-    if (!ctx?.ready) return {room: '', battle: ''};
+    if (!ctx?.ready) return {room: '', team: '', battle: ''};
+    const camp = ctx.camp || 1;
     const room = ctx.roomId ? `room:${ctx.roomId}` : '';
-    const battle = ctx.sceneId ? `battle:${ctx.sceneId}:${ctx.camp || 1}` : '';
-    return {room, battle};
+    const team = ctx.roomId ? `room:${ctx.roomId}:team:${camp}` : `team:camp:${camp}`;
+    const battle = ctx.sceneId ? `battle:${ctx.sceneId}:${camp}` : '';
+    return {room, team, battle};
   }
 
   receivePush(msg) {
     if (!msg || typeof msg.channel !== 'string') return;
     const ctx = this.getContext?.() || {};
-    const {room, battle} = this.currentChannels(ctx);
+    const {room, team, battle} = this.currentChannels(ctx);
     // Discard messages meant for other rooms or other battle camps immediately
-    if (msg.channel !== 'world' && msg.channel !== room && msg.channel !== battle) {
+    if (msg.channel !== 'world' && msg.channel !== room && msg.channel !== team && msg.channel !== battle) {
       return;
     }
     this.ingest([msg]);
@@ -105,13 +107,21 @@ export class LiveChatClient {
 
   messagesFor(tab = 'all') {
     const ctx = this.getContext?.() || {};
-    const {room, battle} = this.currentChannels(ctx);
+    const {room, team, battle} = this.currentChannels(ctx);
     return this.messages.filter(m => {
-      if (tab === 'room') return m.channel === room && m.id > (this.clearedSeq.room || 0);
-      if (tab === 'battle') return m.channel === battle && m.id > (this.clearedSeq.battle || 0);
-      if (tab === 'world') return m.channel === 'world' && m.id > (this.clearedSeq.world || 0);
-      if (m.channel === 'world') return m.id > (this.clearedSeq.world || 0);
-      if (room && m.channel === room) return m.id > (this.clearedSeq.room || 0);
+      const isWorld = m.channel === 'world';
+      const isRoom = Boolean(room && m.channel === room);
+      const isTeam = Boolean((team && m.channel === team) || (battle && m.channel === battle) || String(m.channel).includes(':team:') || String(m.channel).startsWith('team:'));
+      if (tab === 'all') {
+        if (isWorld) return m.id > (this.clearedSeq.world || 0);
+        if (isRoom) return m.id > (this.clearedSeq.room || 0);
+        if (isTeam) return m.id > (this.clearedSeq.team || 0);
+        return false;
+      }
+      if (tab === 'team') return isTeam && m.id > (this.clearedSeq.team || 0);
+      if (tab === 'room') return isRoom && m.id > (this.clearedSeq.room || 0);
+      if (tab === 'battle') return isTeam && m.id > (this.clearedSeq.battle || 0);
+      if (tab === 'world') return isWorld && m.id > (this.clearedSeq.world || 0);
       return false;
     });
   }
@@ -121,6 +131,7 @@ export class LiveChatClient {
     if (scope === 'all') {
       this.clearedSeq.world = top;
       this.clearedSeq.room = top;
+      this.clearedSeq.team = top;
     } else {
       this.clearedSeq[scope] = top;
     }
@@ -160,11 +171,12 @@ export class LiveChatClient {
     const text = String(rawText || '').trim().slice(0, 120);
     if (!text) return {ok: false, message: 'Tin nhắn trống.'};
     const ctx = this.getContext?.() || {};
-    const {room, battle} = this.currentChannels(ctx);
-    const channel = scope === 'room' ? (room || 'world')
-      : scope === 'battle' ? (battle || room || 'world')
-        : 'world';
-    const actualScope = channel === 'world' ? 'world' : channel.startsWith('room:') ? 'room' : 'battle';
+    const {room, team, battle} = this.currentChannels(ctx);
+    const channel = scope === 'team' ? (battle || team || `team:camp:${ctx?.camp || 1}`)
+      : scope === 'room' ? (room || 'world')
+      : scope === 'battle' ? (battle || team || 'world')
+      : 'world';
+    const actualScope = channel === 'world' ? 'world' : (channel.includes(':team:') || channel.startsWith('team:') || channel.startsWith('battle:')) ? 'team' : channel.startsWith('room:') ? 'room' : 'battle';
 
     if (this.serverSupported === true && typeof this.wsSender === 'function') {
       try {

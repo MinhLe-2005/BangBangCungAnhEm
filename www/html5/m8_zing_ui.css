@@ -474,6 +474,7 @@ body .m811-create-form select {
   color: #6ee2ff;
 }
 .m84-chat-tag.is-room { color: #8dff9e; }
+.m84-chat-tag.is-team { color: #3dfbb1; }
 .m84-chat-tag.is-sys { color: #ffd46b; }
 .m84-chat-sender {
   font-weight: bold;
