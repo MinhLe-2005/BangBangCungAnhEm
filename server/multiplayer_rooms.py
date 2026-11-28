@@ -441,8 +441,8 @@ class RoomHub:
             _need(self._available(peer), 'player_busy', 'Bạn đang ở trong phòng, trận hoặc hàng chờ.')
             _need(isinstance(code, str) and _CODE.fullmatch(code), 'invalid_code', 'Mã phòng phải gồm 6 chữ số.')
             room = self._rooms.get(int(code))
-            _need(room is not None and not room['ranked'], 'room_missing', 'Không tìm thấy phòng chơi thường này.')
-            self._waiting(room, casual=True)
+            _need(room is not None, 'room_missing', 'Không tìm thấy phòng này.')
+            self._waiting(room, casual=False)
             slot = self._join_slot(room, camp)
             room['seats'][slot] = self._human(peer, slot)
             self._membership[profile_id] = room['room_id']

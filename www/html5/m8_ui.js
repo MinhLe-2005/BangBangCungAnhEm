@@ -479,7 +479,7 @@ export class M8UI {
         bot_guild:this.botGuild.value==='1',bot_crystals:this.botCrystals.value==='1',bot_military:this.botMilitary.value==='1',bot_ai:training?'legacy':this.botAI.value,
         bot_ai_allies:training?'legacy':this.botAI.value,bot_ai_enemies:training?'legacy':this.botAIEnemies.value});
       if(saved===null||generation!==this.client.generation||accountId!==this.state.accountId||token!==this.screenToken||this.createShade!==shade||this.state.phase!=='ready'||this.state.play.phase!=='lobby')return;
-      await this.client.createRoom();
+      await this.client.createRoom(this.hallKind === 'ranked' ? 9 : 1);
     }),163,480,{width:146,height:42,className:'m8-zing-create-confirm',testId:'m8-create-room'});
     this.createConfirm.append(zingImg(ZING_UI_REZ.wordCreateRoom,'m8-zing-create-word'));
     panel.content.append(form,this.createConfirm);

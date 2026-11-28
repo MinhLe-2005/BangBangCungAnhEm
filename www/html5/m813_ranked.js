@@ -38,7 +38,7 @@ export function buildRankedPanel(ui,{button,art}){
   root.append(bgArt,title,season,card,description,rule,rules2,actions,history);
   const join=button(ui,'button_red_m','Tìm trận rank',()=>ui.run(()=>ui.state.multiplayer?.queue.active?ui.client.cancelRanked():ui.client.startRanked()),546,442,{testId:'rank-play'});
   const joinCaption=element('span','Tìm trận rank','m81337-rank-caption');join.append(joinCaption);
-  const hint=element('p','Ghép người thật trước; đủ thời gian sẽ tự bổ sung đội hình.','m813-rank-join-hint m81337-rank-hint');hint.setAttribute('role','status');
+  const hint=element('p','','m813-rank-join-hint m81337-rank-hint');hint.hidden=true;
   ui.content.append(root,art(ui,'quickplay_bk_4',534,429),join,hint);
   let data=null,receivedAt=0,loading=false,stale=false;
   function render(){
@@ -75,8 +75,7 @@ export function buildRankedPanel(ui,{button,art}){
     const queue=ui.state.multiplayer?.queue;
     joinCaption.textContent=queue?.active?'Hủy tìm trận':'Tìm trận rank';
     join.setAttribute('aria-label',joinCaption.textContent);join.title=joinCaption.textContent;
-    hint.textContent=queue?.active?(queue.status==='reserved'?'Đã ghép trận! Đang vào chọn tank…':
-      `Đang tìm đối thủ · còn ${rankQueueSeconds(ui.state)} giây trước khi ghép bot.`):'Ghép người thật trước; đủ thời gian sẽ tự bổ sung bot (Đồng: thua không trừ điểm).';
+    hint.textContent='';
     if(!current()||!data?.season)return;
     const now=data.server_time+(Date.now()-receivedAt)/1000,seconds=Math.max(0,Math.ceil(data.season.ends_at-now));
     const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);

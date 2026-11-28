@@ -272,9 +272,11 @@ export class M3Connection extends LobbyConnection {
     });
   }
 
-  createRoom() {
+  createRoom(options = {}) {
+    const roomType = typeof options === 'number' ? options : (options?.roomType || 1);
+    const name = typeof options === 'object' && options?.name ? options.name : (roomType === 9 ? 'Phòng Đấu Rank' : 'Phòng PK HTML5');
     return this.action('create', ['lobby'], gate => this.request(gate,
-      encodeCreateRoom({name: 'Phòng PK HTML5'}), p => p.type === 'roomEntered', 'xác nhận tạo phòng'));
+      encodeCreateRoom({roomType, name}), p => p.type === 'roomEntered', 'xác nhận tạo phòng'));
   }
 
   joinRoom(roomId) {

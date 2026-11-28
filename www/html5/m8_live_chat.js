@@ -150,19 +150,6 @@ export class LiveChatClient {
       localOnly: true,
     };
     const batch = [msg];
-    if (!this.localFallbackNotified) {
-      this.localFallbackNotified = true;
-      batch.push({
-        id: ++this.localSeq,
-        channel,
-        scope,
-        accountId: 0,
-        sender: 'Hệ thống',
-        vipLevel: 0,
-        text: 'Khởi động lại Choi_Online.bat khi tiện để truyền chat trực tiếp qua WebSocket (0B lưu trữ).',
-        system: true,
-      });
-    }
     this.ingest(batch);
     return {ok: true, message: msg};
   }

@@ -241,7 +241,9 @@ export function buildNativeHall(ui){
   }
   if(ranked){
     ui.rankedView=buildRankedPanel(ui,{button,art});ui.hallSidebar=createSidebar(ui);
-    ui.content.append(createChat(ui,false),ui.hallSidebar.root);return;
+    ui.createButton=button(ui,'btn_create_team_t','Tạo đội rank',()=>ui.showCreateRoom(),527,499,{testId:'m81-open-create-room'});
+    ui.findButton=button(ui,'btn_find_team_t','Tìm đội',()=>showFindRoom(ui),650,499,{testId:'m84-find-room'});
+    ui.content.append(ui.createButton,ui.findButton,createChat(ui,false),ui.hallSidebar.root);return;
   }
   ['team','name','model','map','num','status'].forEach((name,i)=>{
     const key='roomlist_caption_'+name+'_t',a=get(ui,key);ui.content.append(art(ui,key,[40,230,359,459,559,658][i],101-a.height/2));
@@ -274,7 +276,13 @@ export function buildNativeHall(ui){
 export function updateNativeHall(ui){
   const s=ui.state,p=s.play,busy=s.phase!=='ready'||!!p.busy,queued=!!s.multiplayer?.queue.active;
   for(const tab of ui.hallTabs||[])tab.disabled=busy;
-  if(ui.hallKind==='ranked'){ui.rankedView?.tick();ui.hallSidebar?.update();return;}
+  if(ui.hallKind==='ranked'){
+    ui.rankedView?.tick();
+    if(ui.createButton)ui.createButton.disabled=busy||queued;
+    if(ui.findButton)ui.findButton.disabled=busy||queued;
+    ui.hallSidebar?.update();
+    return;
+  }
   ui.createButton.disabled=busy||queued;ui.findButton.disabled=busy||queued;
   ui.hallRefresh.disabled=busy;
   ui.quickJoin.disabled=busy||queued||!isPKMode(p.setup?.mode);if(ui.createConfirm)ui.createConfirm.disabled=busy||queued;ui.hallSidebar?.update();

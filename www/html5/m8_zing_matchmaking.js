@@ -103,13 +103,135 @@ export function createZingMatchmakingOverlay(ui) {
   cancelWrap.append(cancelBtn, cancelCaption, readyBtn);
 
   card.append(bg, radarWrap, info, cancelWrap);
-  root.append(card);
+
+  // 10-Player Ready Accept (Lien Quan / ZingMe Style)
+  const readyCard = element('div', null, 'm8-zing-ready-card');
+  readyCard.style.display = 'none';
+
+  const readyHeader = element('div', null, 'm8-zing-ready-header');
+  const readyTitle = element('h3', 'ĐÃ TÌM THẤY TRẬN ĐẤU', 'm8-zing-ready-title');
+  const readyMode = element('span', '5V5 ĐẤU HẠNG', 'm8-zing-ready-mode');
+  const readyTimerBox = element('div', null, 'm8-zing-ready-timer-box');
+  const readyTimerText = element('strong', '15', 'm8-zing-ready-timer-num');
+  readyTimerBox.append(element('span', 'GIÂY', 'm8-zing-ready-timer-label'), readyTimerText);
+  readyHeader.append(readyMode, readyTitle, readyTimerBox);
+
+  const readySlotsWrap = element('div', null, 'm8-zing-ready-slots-wrap');
+  const teamBlue = element('div', null, 'm8-zing-ready-team blue');
+  const vsBadge = element('div', 'VS', 'm8-zing-ready-vs');
+  const teamRed = element('div', null, 'm8-zing-ready-team red');
+
+  const slots = [];
+  for (let i = 0; i < 10; i++) {
+    const slot = element('div', null, `m8-zing-ready-slot ${i === 0 ? 'is-self' : ''}`);
+    const slotIcon = element('span', i === 0 ? 'Bạn' : `P${i + 1}`, 'm8-zing-ready-slot-text');
+    const checkBadge = element('span', '✔', 'm8-zing-ready-check');
+    checkBadge.style.display = 'none';
+    slot.append(slotIcon, checkBadge);
+    slots.push({ slot, checkBadge, slotIcon, ready: false });
+    if (i < 5) teamBlue.append(slot);
+    else teamRed.append(slot);
+  }
+  readySlotsWrap.append(teamBlue, vsBadge, teamRed);
+
+  const readyStatus = element('div', null, 'm8-zing-ready-status');
+  const readyCounter = element('span', 'Chờ người chơi sẵn sàng: 0/10', 'm8-zing-ready-counter');
+  readyStatus.append(readyCounter);
+
+  const readyActionBtn = element('button', 'SẴN SÀNG', 'm8-zing-ready-confirm-btn');
+  readyActionBtn.type = 'button';
+  readyActionBtn.dataset.testid = 'zing-ready-confirm-btn';
+
+  readyCard.append(readyHeader, readySlotsWrap, readyStatus, readyActionBtn);
+  root.append(card, readyCard);
 
   let localSession = null;
   let rankedStartedAt = 0;
   let lastBeepSec = -1;
   let renderedTankKey = '';
   let timerId = null;
+  let matchFound = null; // { mode, expiresAt, userReady, readyCount, botTimers, onComplete, onCancel }
+
+  function resetMatchFound() {
+    if (matchFound?.botTimers) {
+      for (const t of matchFound.botTimers) clearTimeout(t);
+    }
+    matchFound = null;
+    readyCard.style.display = 'none';
+    card.style.display = 'flex';
+  }
+
+  function startMatchFound({ mode = 'ranked', onComplete, onCancel }) {
+    if (matchFound) return;
+    card.style.display = 'none';
+    readyCard.style.display = 'flex';
+    readyMode.textContent = mode === 'ranked' ? '5V5 ĐẤU HẠNG' : '5V5 ĐẤU SO TÀI';
+    readyTitle.textContent = 'ĐÃ TÌM THẤY TRẬN ĐẤU';
+    readyCounter.textContent = 'Chờ người chơi sẵn sàng: 0/10';
+    readyActionBtn.className = 'm8-zing-ready-confirm-btn';
+    readyActionBtn.textContent = 'SẴN SÀNG';
+    readyActionBtn.disabled = false;
+    for (let i = 0; i < 10; i++) {
+      slots[i].ready = false;
+      slots[i].slot.classList.remove('ready');
+      slots[i].checkBadge.style.display = 'none';
+      slots[i].slotIcon.style.display = 'inline';
+    }
+    matchFound = {
+      mode,
+      expiresAt: Date.now() + 15000,
+      userReady: false,
+      readyCount: 0,
+      botTimers: [],
+      onComplete,
+      onCancel,
+    };
+    if (!ui.menuAudio?.muted) {
+      playMatchTick(880, 0.15, 0.1);
+      setTimeout(() => playMatchTick(1100, 0.18, 0.14), 100);
+    }
+  }
+
+  readyActionBtn.addEventListener('click', event => {
+    event.stopPropagation();
+    if (!matchFound || matchFound.userReady) return;
+    matchFound.userReady = true;
+    readyActionBtn.disabled = true;
+    readyActionBtn.classList.add('is-confirmed');
+    readyActionBtn.textContent = '✔ BẠN ĐÃ SẴN SÀNG';
+    slots[0].ready = true;
+    slots[0].slot.classList.add('ready');
+    slots[0].checkBadge.style.display = 'block';
+    slots[0].slotIcon.style.display = 'none';
+    matchFound.readyCount = 1;
+    readyCounter.textContent = 'Đã sẵn sàng: 1/10';
+    if (!ui.menuAudio?.muted) playMatchTick(980, 0.15, 0.08);
+
+    const botDelays = [150, 300, 460, 640, 820, 1010, 1200, 1390, 1580];
+    for (let b = 0; b < 9; b++) {
+      const slotIdx = b + 1;
+      const t = setTimeout(() => {
+        if (!matchFound || !matchFound.userReady) return;
+        slots[slotIdx].ready = true;
+        slots[slotIdx].slot.classList.add('ready');
+        slots[slotIdx].checkBadge.style.display = 'block';
+        slots[slotIdx].slotIcon.style.display = 'none';
+        matchFound.readyCount++;
+        readyCounter.textContent = `Đã sẵn sàng: ${matchFound.readyCount}/10`;
+        if (!ui.menuAudio?.muted) playMatchTick(720 + matchFound.readyCount * 36, 0.07, 0.03);
+        if (matchFound.readyCount === 10) {
+          readyCounter.textContent = '✔ TẤT CẢ 10/10 ĐÃ SẴN SÀNG! ĐANG VÀO CHỌN TANK...';
+          if (!ui.menuAudio?.muted) playMatchTick(1160, 0.2, 0.22);
+          setTimeout(() => {
+            const cb = matchFound?.onComplete;
+            resetMatchFound();
+            if (cb) cb();
+          }, 600);
+        }
+      }, botDelays[b]);
+      matchFound.botTimers.push(t);
+    }
+  });
 
   function ensureAvatar() {
     if (!ui.loaded || !ui.state?.meta) return;
@@ -122,6 +244,13 @@ export function createZingMatchmakingOverlay(ui) {
   }
 
   function cancelActive() {
+    if (matchFound) {
+      const onCancel = matchFound.onCancel;
+      resetMatchFound();
+      if (onCancel) onCancel();
+      sync();
+      return;
+    }
     if (localSession) {
       const s = localSession;
       localSession = null;
@@ -145,9 +274,21 @@ export function createZingMatchmakingOverlay(ui) {
     event.stopPropagation();
     if (localSession && !localSession.cancelled && !localSession.committing) {
       clearTimeout(localSession.doneTimer);
-      localSession.committing = true;
-      localSession.resolve(true);
-      sync();
+      startMatchFound({
+        mode: 'casual',
+        onComplete: () => {
+          if (localSession) {
+            localSession.committing = true;
+            localSession.resolve(true);
+          }
+        },
+        onCancel: () => {
+          if (localSession) {
+            localSession.cancelled = true;
+            localSession.resolve(false);
+          }
+        },
+      });
     }
   });
 
@@ -191,10 +332,11 @@ export function createZingMatchmakingOverlay(ui) {
       lastBeepSec = -1;
     }
 
-    const visible = Boolean(localSession || rankedActive);
+    const visible = Boolean(localSession || rankedActive || matchFound);
     root.hidden = !visible;
     if (!visible) {
       stopTicker();
+      resetMatchFound();
       return;
     }
 
@@ -202,14 +344,30 @@ export function createZingMatchmakingOverlay(ui) {
     ensureAvatar();
 
     const now = Date.now();
+
+    if (matchFound) {
+      const secLeft = Math.max(0, Math.ceil((matchFound.expiresAt - now) / 1000));
+      readyTimerText.textContent = String(secLeft);
+      if (secLeft !== lastBeepSec) {
+        lastBeepSec = secLeft;
+        if (!ui.menuAudio?.muted && !matchFound.userReady) playMatchTick(secLeft <= 3 ? 980 : 800, 0.08, 0.04);
+      }
+      if (secLeft <= 0 && !matchFound.userReady) {
+        const onCancel = matchFound.onCancel;
+        resetMatchFound();
+        if (onCancel) onCancel();
+      }
+      return;
+    }
+
     if (localSession) {
       const elapsedSec = Math.floor((now - localSession.startedAt) / 1000);
       if (elapsedSec !== lastBeepSec) {
         lastBeepSec = elapsedSec;
-        if (!ui.menuAudio?.muted) playMatchTick(elapsedSec >= localSession.targetSec ? 960 : 720);
+        if (!ui.menuAudio?.muted) playMatchTick(720);
       }
       setText(headerBadge, localSession.badge);
-      setText(wordSub, elapsedSec >= localSession.targetSec ? 'Đã ghép đội hoàn tất! Đang vào chọn Tank…' : localSession.subtitle);
+      setText(wordSub, localSession.subtitle);
       setText(timerDigits, formatMMSS(elapsedSec));
       setText(estLabel, `Dự kiến: 00:0${Math.max(1, localSession.targetSec)}`);
       setText(tipLine, localSession.tip);
@@ -218,6 +376,25 @@ export function createZingMatchmakingOverlay(ui) {
       readyBtn.textContent = 'XUẤT CHIẾN';
       cancelBtn.style.display = localSession.committing ? 'none' : 'block';
       cancelCaption.style.display = localSession.committing ? 'none' : 'flex';
+
+      if (elapsedSec >= localSession.targetSec && !localSession.committing) {
+        clearTimeout(localSession.doneTimer);
+        startMatchFound({
+          mode: 'casual',
+          onComplete: () => {
+            if (localSession) {
+              localSession.committing = true;
+              localSession.resolve(true);
+            }
+          },
+          onCancel: () => {
+            if (localSession) {
+              localSession.cancelled = true;
+              localSession.resolve(false);
+            }
+          },
+        });
+      }
     } else if (rankedActive) {
       const elapsedSec = Math.floor((now - rankedStartedAt) / 1000);
       if (elapsedSec !== lastBeepSec) {
@@ -227,7 +404,7 @@ export function createZingMatchmakingOverlay(ui) {
       const rem = rankQueueSeconds(state, now);
       setText(headerBadge, 'ĐẤU XẾP HẠNG · TÌM ĐỐI THỦ');
       setText(wordSub, queue.status === 'reserved'
-        ? 'Đã tìm thấy trận đấu! Bấm Xuất Chiến hoặc đang vào trận…'
+        ? 'Đã tìm thấy trận đấu! Nhấn Sẵn Sàng để vào trận…'
         : 'Đang dò tìm người chơi cùng bậc xếp hạng…');
       setText(timerDigits, formatMMSS(elapsedSec));
       setText(estLabel, queue.status === 'reserved' ? 'Đã ghép thành công!' : `Tự động bổ sung đội hình sau: 00:0${Math.min(9, rem)}`);
@@ -237,6 +414,20 @@ export function createZingMatchmakingOverlay(ui) {
       readyBtn.textContent = 'XUẤT CHIẾN';
       cancelBtn.style.display = queue.status === 'reserved' ? 'none' : 'block';
       cancelCaption.style.display = queue.status === 'reserved' ? 'none' : 'flex';
+
+      if (queue.status === 'reserved' && !matchFound) {
+        startMatchFound({
+          mode: 'ranked',
+          onComplete: () => {
+            if (ui.state?.phase === 'ready' && ui.state?.play?.phase === 'room') {
+              ui.client.setReady(true);
+            }
+          },
+          onCancel: () => {
+            cancelActive();
+          },
+        });
+      }
     }
   }
 
@@ -272,9 +463,19 @@ export function createZingMatchmakingOverlay(ui) {
       };
       session.doneTimer = setTimeout(() => {
         if (localSession !== session || session.cancelled) return;
-        session.committing = true;
-        sync();
-        resolve(true);
+        startMatchFound({
+          mode: 'casual',
+          onComplete: () => {
+            session.committing = true;
+            sync();
+            resolve(true);
+          },
+          onCancel: () => {
+            session.cancelled = true;
+            sync();
+            resolve(false);
+          },
+        });
       }, durationMs);
       localSession = session;
       sync();

@@ -1376,12 +1376,14 @@ def _client_handler(conn: socket.socket, addr) -> None:
                                 parsed = payload[off : off + slen].decode("utf-8", "ignore")
                                 if parsed:
                                     sz_name = parsed
+                        is_ranked_room = (r_type == 9)
                         session_state["room"] = {
                             "room_id": 1001,
-                            "name": sz_name,
+                            "name": "Đấu Xếp Hạng" if is_ranked_room else sz_name,
                             "map_id": map_id if map_id != 0 else 101,
                             "mode": r_mode if r_mode != 0 else 1,
-                            "room_type": 1,  # 5v5
+                            "room_type": 9 if is_ranked_room else 1,  # 9: ranked, 1: 5v5
+                            "ranked": is_ranked_room,
                             "state": 0,  # RST_WAIT
                             "camp": 1,  # CAMP_A
                             "ready": 1,

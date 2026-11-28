@@ -67,7 +67,7 @@ export class M81337Connection extends M81332Connection{
   }
   async ensureRoomSupport(){if(!this.state.multiplayer.received)await this.roomCommand('status');}
   requireNoRankQueue(){if(this.state.multiplayer.queue.active)throw new Error('Hủy tìm trận rank trước khi vào phòng thường.');}
-  async createRoom(){this.requireNoRankQueue();await this.ensureRoomSupport();return super.createRoom();}
+  async createRoom(options){this.requireNoRankQueue();await this.ensureRoomSupport();return super.createRoom(options);}
   async quickJoinRoom(){this.requireNoRankQueue();await this.ensureRoomSupport();return super.quickJoinRoom();}
   async joinRoom(roomId){this.requireNoRankQueue();await this.ensureRoomSupport();return super.joinRoom(roomId);}
   async joinRoomCode(code,camp){this.requireNoRankQueue();await this.ensureRoomSupport();return this.roomCommand('join',{code,...(camp==null?{}:{camp})});}

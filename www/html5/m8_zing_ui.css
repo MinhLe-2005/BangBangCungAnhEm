@@ -531,3 +531,156 @@ body .m811-create-form select {
   align-items: center;
   justify-content: center;
 }
+
+/* 3. 10-Player Ready Accept (Lien Quan / ZingMe Match Found Style) */
+.m8-zing-ready-card {
+  position: relative;
+  width: 760px;
+  min-height: 350px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 32px;
+  background: radial-gradient(circle at center, rgba(10, 48, 86, 0.96), rgba(4, 20, 42, 0.98));
+  border: 2px solid #5bc6ff;
+  border-radius: 16px;
+  box-shadow: 0 0 35px rgba(0, 150, 255, 0.45), inset 0 0 24px rgba(0, 80, 160, 0.35);
+  animation: m8-zing-card-in 0.25s cubic-bezier(0.2, 1.15, 0.4, 1) both;
+  z-index: 10;
+}
+.m8-zing-ready-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.m8-zing-ready-title {
+  margin: 0;
+  font: 900 24px "Trebuchet MS", Tahoma, Arial, sans-serif;
+  color: #ffe95c;
+  text-shadow: 0 2px 0 #7b3c00, 0 0 16px rgba(255, 214, 64, 0.7);
+  letter-spacing: 1.5px;
+}
+.m8-zing-ready-mode {
+  padding: 3px 16px;
+  border-radius: 10px;
+  background: rgba(0, 80, 160, 0.65);
+  border: 1px solid rgba(120, 220, 255, 0.6);
+  font: bold 12px Tahoma, sans-serif;
+  color: #9fe5ff;
+}
+.m8-zing-ready-timer-box {
+  position: absolute;
+  top: 18px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px solid #ffcc00;
+  background: rgba(4, 28, 54, 0.92);
+  box-shadow: 0 0 14px rgba(255, 204, 0, 0.55);
+  justify-content: center;
+}
+.m8-zing-ready-timer-num {
+  font: 900 22px "Trebuchet MS", sans-serif;
+  color: #ffdd44;
+  line-height: 1;
+}
+.m8-zing-ready-timer-label {
+  font: bold 9px Tahoma, sans-serif;
+  color: #ffea88;
+  letter-spacing: 0.5px;
+}
+.m8-zing-ready-slots-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  margin: 16px 0;
+}
+.m8-zing-ready-team {
+  display: flex;
+  gap: 10px;
+}
+.m8-zing-ready-vs {
+  font: 900 24px "Trebuchet MS", sans-serif;
+  color: #ffaa33;
+  text-shadow: 0 0 10px #ff6600;
+}
+.m8-zing-ready-slot {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(80, 160, 240, 0.45);
+  background: rgba(6, 30, 56, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  overflow: hidden;
+}
+.m8-zing-ready-slot.is-self {
+  border-color: #ffd700;
+  box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+}
+.m8-zing-ready-slot.ready {
+  border-color: #39ff14 !important;
+  background: radial-gradient(circle, rgba(20, 120, 40, 0.9), rgba(6, 40, 16, 0.95)) !important;
+  box-shadow: 0 0 14px #39ff14, inset 0 0 8px #39ff14 !important;
+  transform: scale(1.08);
+}
+.m8-zing-ready-slot-text {
+  font: bold 11px Tahoma, sans-serif;
+  color: #9cd5ff;
+}
+.m8-zing-ready-slot.ready .m8-zing-ready-slot-text {
+  display: none;
+}
+.m8-zing-ready-check {
+  font: 900 26px Tahoma, sans-serif;
+  color: #39ff14;
+  text-shadow: 0 0 8px #00ff00;
+}
+.m8-zing-ready-status {
+  margin-bottom: 12px;
+}
+.m8-zing-ready-counter {
+  font: bold 14px Tahoma, sans-serif;
+  color: #d8f4ff;
+  letter-spacing: 0.5px;
+}
+.m8-zing-ready-confirm-btn {
+  padding: 12px 52px;
+  border-radius: 28px;
+  border: 2px solid #ffe169;
+  background: linear-gradient(180deg, #ff8c00, #d93800);
+  font: 900 20px "Trebuchet MS", Tahoma, sans-serif;
+  color: #ffffff;
+  text-shadow: 0 2px 2px #5a1200;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(255, 80, 0, 0.55), inset 0 1px 2px rgba(255, 255, 255, 0.5);
+  transition: transform 0.1s ease, filter 0.1s ease;
+  animation: m8-ready-btn-pulse 1.6s infinite ease-in-out;
+}
+@keyframes m8-ready-btn-pulse {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.04); filter: brightness(1.15); box-shadow: 0 8px 24px rgba(255, 100, 0, 0.75); }
+}
+.m8-zing-ready-confirm-btn:hover:not(:disabled) {
+  transform: scale(1.06);
+  filter: brightness(1.18);
+}
+.m8-zing-ready-confirm-btn.is-confirmed {
+  background: linear-gradient(180deg, #28a745, #146c2b);
+  border-color: #85e89d;
+  color: #e6ffed;
+  box-shadow: 0 4px 14px rgba(40, 167, 69, 0.5);
+  cursor: default;
+  animation: none;
+}

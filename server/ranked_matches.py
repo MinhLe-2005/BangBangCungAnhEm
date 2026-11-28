@@ -62,8 +62,19 @@ def season_number(now=None):
 
 def maintain(db, now=None):
     """Called at startup/queries/new matches, never for each combat tick."""
-    for statement in DDL:
-        db.execute(statement)
+    table_sql = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='rank_entries'").fetchone()
+    if table_sql and 'BETWEEN 1000 AND 32767' in table_sql[0]:
+        rows = db.execute('SELECT season_id, entry_key, profile_id, owner_id, is_bot, object_id, rating, played, wins, losses, draws, updated_ms, data FROM rank_entries').fetchall()
+        db.execute('DROP TABLE rank_entries')
+        for statement in DDL:
+            db.execute(statement)
+        for r in rows:
+            new_rating = (100 + r[8] * 20) if r[6] >= 1000 else max(100, r[6])
+            db.execute('INSERT OR IGNORE INTO rank_entries VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                       (r[0], r[1], r[2], r[3], r[4], r[5], new_rating, r[7], r[8], r[9], r[10], r[11], r[12]))
+    else:
+        for statement in DDL:
+            db.execute(statement)
     last = db.execute('SELECT max(id) FROM rank_seasons').fetchone()[0] or 1
     current = max(last, season_number(now))  # A backwards system clock cannot erase a newer season.
     for ident in range(max(1, current - 1), current + 1):
