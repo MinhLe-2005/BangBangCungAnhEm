@@ -23,10 +23,10 @@ export function buildRankedPanel(ui,{button,art}){
   badge.append(pairBg);
   const badgeHost=element('div',null,'m813-rank-badge-host');badge.append(badgeHost);
 
-  const rankName=element('h3','Chưa xếp hạng'),rating=element('p','1.000 điểm'),record=element('p',''),progress=element('progress');
+  const rankName=element('h3','Chưa xếp hạng'),rating=element('p','100 điểm'),record=element('p',''),progress=element('progress');
   progress.max=50;progress.setAttribute('aria-label','Tiến độ hạng');summary.append(rankName,rating,progress,record);card.append(badge,summary);
   const description=element('p','Ghép người chơi xứng tầm · Tự động cân bằng 5v5 · Bản đồ PK ngẫu nhiên','m813-rank-description');
-  const rule=element('p','Thắng +150 điểm · Thua −15 điểm · Hòa 0 · Khởi điểm 1.000 điểm.','m813-rank-rule');
+  const rule=element('p','Thắng +20 điểm · Thua −10 điểm (Đồng: không trừ) · Hòa 0 · Khởi điểm 100 điểm.','m813-rank-rule');
   const rules2=element('p','Ghép người thật ưu tiên trong 5 giây; tự bổ sung đội hình chuẩn bậc rank. Mỗi mùa kéo dài 14 ngày.','m813-rank-rule');
   const actions=element('div',null,'m813-rank-actions'),history=element('div',null,'m813-rank-history');history.hidden=true;
   const ranking=actionButton('Bảng xếp hạng',async()=>{
@@ -76,7 +76,7 @@ export function buildRankedPanel(ui,{button,art}){
     joinCaption.textContent=queue?.active?'Hủy tìm trận':'Tìm trận rank';
     join.setAttribute('aria-label',joinCaption.textContent);join.title=joinCaption.textContent;
     hint.textContent=queue?.active?(queue.status==='reserved'?'Đã ghép trận! Đang vào chọn tank…':
-      `Đang tìm đối thủ · còn ${rankQueueSeconds(ui.state)} giây trước khi ghép bot.`):'Ghép người thật trước; đủ thời gian sẽ tự bổ sung bot.';
+      `Đang tìm đối thủ · còn ${rankQueueSeconds(ui.state)} giây trước khi ghép bot.`):'Ghép người thật trước; đủ thời gian sẽ tự bổ sung bot (Đồng: thua không trừ điểm).';
     if(!current()||!data?.season)return;
     const now=data.server_time+(Date.now()-receivedAt)/1000,seconds=Math.max(0,Math.ceil(data.season.ends_at-now));
     const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);

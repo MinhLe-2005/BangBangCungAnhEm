@@ -24,14 +24,14 @@ import storage
 
 SEASON_SECONDS = 14 * 86400
 ANCHOR = int(datetime(2026, 10, 28, tzinfo=timezone(timedelta(hours=7))).timestamp())
-INITIAL_RATING = 1000
+INITIAL_RATING = 100
 MAX_RATING = 32767  # Native PLAYER_BRIEF / TANK_SETTLE_INFO signed short.
 HISTORY_LIMIT = 20
 PRO_MIN_SECTION_TYPE = 5  # Native Kim Cương / Diamond medal, beginning at1600.
 BOT_PROFILE_VERSION = 1
 BOT_IDS = tuple(range(2, 11))
 RESERVE_ID = 11
-SECTIONS = tuple((i + 1, 1000 + i * 50, 1 if i < 3 else 2 if i < 6 else
+SECTIONS = tuple((i + 1, 100 + i * 20, 1 if i < 3 else 2 if i < 6 else
                   3 if i < 9 else 4 if i < 12 else 5 if i < 16 else 6,
                   name) for i, name in enumerate((
     'Đồng I', 'Đồng II', 'Đồng III', 'Bạc I', 'Bạc II', 'Bạc III',
@@ -41,7 +41,7 @@ DDL = (
     'CREATE TABLE IF NOT EXISTS rank_seasons (id INTEGER PRIMARY KEY,starts_at INTEGER NOT NULL,ends_at INTEGER NOT NULL)',
     'CREATE TABLE IF NOT EXISTS rank_entries (season_id INTEGER NOT NULL REFERENCES rank_seasons(id) ON DELETE CASCADE,'
     'entry_key TEXT NOT NULL,profile_id INTEGER NOT NULL,owner_id INTEGER NOT NULL,is_bot INTEGER NOT NULL,'
-    'object_id INTEGER NOT NULL,rating INTEGER NOT NULL CHECK(rating BETWEEN 1000 AND 32767),'
+    'object_id INTEGER NOT NULL,rating INTEGER NOT NULL CHECK(rating BETWEEN 100 AND 32767),'
     'played INTEGER NOT NULL DEFAULT 0,wins INTEGER NOT NULL DEFAULT 0,losses INTEGER NOT NULL DEFAULT 0,'
     'draws INTEGER NOT NULL DEFAULT 0,updated_ms INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(season_id,entry_key))',
     'CREATE INDEX IF NOT EXISTS rank_order ON rank_entries(season_id,rating DESC,updated_ms,entry_key)',
@@ -352,7 +352,8 @@ def _settle(db, state, arena, now, *, player=None):
     outcome = 'draw' if not winner else 'win' if winner == camp else 'loss'
     info = _ensure_entry(db, season, ident, state, now) if ranked and not expired else None
     before = int(info['rating']) if info else 0
-    after = max(INITIAL_RATING, min(MAX_RATING, before + {'win':150, 'loss':-15, 'draw':0}[outcome])) if info else 0
+    loss_delta = 0 if section(before)['type'] == 1 else -10
+    after = max(INITIAL_RATING, min(MAX_RATING, before + {'win':20, 'loss':loss_delta, 'draw':0}[outcome])) if info else 0
     rank_result = {}
     if info:
         db.execute('UPDATE rank_entries SET rating=?,played=played+1,wins=wins+?,losses=losses+?,'
@@ -371,7 +372,7 @@ def _settle(db, state, arena, now, *, player=None):
             bot_ident = _bot_id(bot)
             bot_before = int(entries[bot_ident]['rating'])
             bot_after = max(INITIAL_RATING, min(MAX_RATING,
-                bot_before + {'win':150, 'loss':-15, 'draw':0}[bot_outcome]))
+                bot_before + {'win':20, 'loss': 0 if section(bot_before)['type'] == 1 else -10, 'draw':0}[bot_outcome]))
             db.execute('UPDATE rank_entries SET rating=?,played=played+1,wins=wins+?,losses=losses+?,draws=draws+?,updated_ms=? '
                        'WHERE season_id=? AND entry_key=?',
                        (bot_after, bot_outcome == 'win', bot_outcome == 'loss', bot_outcome == 'draw',
@@ -509,7 +510,7 @@ def rank_list(db, season, *, owner=None):
     # account, including its fixed reserve after that profile has participated.
     rows = db.execute('SELECT * FROM rank_entries WHERE season_id=? AND (is_bot=0 OR owner_id=?) '
                       'ORDER BY rating DESC,is_bot,updated_ms,object_id,entry_key', (season, owner or -1)).fetchall()
-    commanders = [r['entry_key'] for r in rows if not r['is_bot'] and r['rating'] >= 1800][:10]
+    commanders = [r['entry_key'] for r in rows if not r['is_bot'] and r['rating'] >= 420][:10]
     result = []
     for index, row in enumerate(rows, 1):
         data = json.loads(row['data'])
@@ -544,7 +545,7 @@ def status(db, ident, now=None):
                 rank=own['char_rank'] if own else 0, challenger=bool(own and own['challenger']),
                 played=row['played'] if row else 0, wins=row['wins'] if row else 0,
                 losses=row['losses'] if row else 0, draws=row['draws'] if row else 0,
-                history=history, rules=dict(win=150, loss=-15, draw=0, initial=1000,
+                history=history, rules=dict(win=20, loss=-10, draw=0, initial=100,
                 days=14, keep_seasons=2, history_limit=20, bot_initial_tier_offset=-1,
                 bot_persistent=True, bot_rating_by_match_result=True))
 
