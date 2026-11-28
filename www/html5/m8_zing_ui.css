@@ -26,8 +26,22 @@
   display: flex;
   align-items: center;
   padding: 24px 36px;
+  border-radius: 14px;
+  overflow: hidden;
   filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.75));
   animation: m8-zing-card-in 0.22s cubic-bezier(0.2, 1.15, 0.4, 1) both;
+}
+.m8-zing-match-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  background: linear-gradient(180deg, rgba(7, 44, 76, 0.96), rgba(10, 60, 102, 0.88));
+  border-bottom: 1.5px solid rgba(82, 198, 255, 0.55);
+  z-index: 1;
+  pointer-events: none;
 }
 @keyframes m8-zing-card-in {
   from { opacity: 0; transform: scale(0.92); }
@@ -479,13 +493,36 @@ body .m811-create-form select {
   border: 0 !important;
   outline: none !important;
   box-shadow: none !important;
-  color: #fffef2 !important;
+  color: #0d3856 !important;
   font: 12px/20px Tahoma, Arial, sans-serif !important;
   padding: 0 4px !important;
   height: 22px !important;
 }
 .m84-chat-live-input::placeholder {
-  color: rgba(202, 236, 255, 0.78);
+  color: #4a7596 !important;
+}
+.m8-zing-ready-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 24px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffb834, #d95e00);
+  border: 1.5px solid #fff5b3;
+  color: #fff;
+  font: 900 16px/1.2 Tahoma, Arial, sans-serif;
+  letter-spacing: 0.8px;
+  text-shadow: 0 2px 2px rgba(60, 20, 0, 0.85);
+  box-shadow: 0 4px 14px rgba(255, 110, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.m8-zing-ready-btn:hover:not(:disabled) {
+  transform: scale(1.05);
+  filter: brightness(1.12);
+}
+.m8-zing-ready-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .m84-chat-send-btn {
   cursor: pointer;

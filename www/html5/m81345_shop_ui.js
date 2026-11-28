@@ -202,7 +202,7 @@ export function renderNormalShopGoods(ui,body){
     const detail=box?rulesText(box):`Nhận ${numberText(chosenPayment.quantity)} ${offer.grantKind==='tank'?'tank vĩnh viễn':offer.grantKind==='skin'?'skin vĩnh viễn':'vật phẩm'}`;
     const hint=at(element('p',detail,'m81345-shop-card-rule'),14,256,222,34);card.append(hint);
 
-    const priceWrap = at(element('div', null, 'm81345-shop-price-pill'), 18, 294, 214, 30);
+    const priceWrap = at(element('div', null, 'm81345-shop-price-pill'), 18, 284, 214, 28);
     priceWrap.append(rezImg(SHOP_REZ.priceBg, 'm81345-shop-price-bg'));
     const coinImg = rezImg(COIN_ICON_URL(chosenPayment.coinType), 'm81345-shop-coin-icon');
     const priceText = element('strong', `${numberText(chosenPayment.price)} ${shopCurrencyName(chosenPayment.coinType)}`, 'm81345-shop-price-val');
@@ -211,18 +211,18 @@ export function renderNormalShopGoods(ui,body){
       const alt = offer.payments.find(p => p !== chosenPayment);
       if (alt) {
         priceWrap.title = `Hoặc ${numberText(alt.price)} ${shopCurrencyName(alt.coinType)}`;
-        card.append(nativeLabel(`Hoặc ${numberText(alt.price)} ${shopCurrencyName(alt.coinType)}`, 10, 323, 230, 16, {align:'center', size:10, color:'#155c82'}));
+        card.append(nativeLabel(`Hoặc ${numberText(alt.price)} ${shopCurrencyName(alt.coinType)}`, 10, 314, 230, 16, {align:'center', size:10, color:'#155c82'}));
       }
     }
     card.append(priceWrap);
 
     if (ownedUnique) {
-      const badge = at(rezImg(SHOP_REZ.achieved, 'm81345-shop-achieved'), 80, 342);
+      const badge = at(rezImg(SHOP_REZ.achieved, 'm81345-shop-achieved'), 80, 336);
       badge.title = 'Đã sở hữu vĩnh viễn';
       card.append(badge);
     } else {
       const affordable=offer.payments.some(p=>Number(ui.snapshot.meta?.character?.currency?.[currencyField(p.coinType)]||0)>=p.price);
-      card.append(nativeButton(ui,{skin:P+'shop/button_buy_t.png',label:'Mua '+name,x:80,y:342,testId:'normal-shop-buy-'+offer.goodsId,
+      card.append(nativeButton(ui,{skin:P+'shop/button_buy_t.png',label:'Mua '+name,x:80,y:336,testId:'normal-shop-buy-'+offer.goodsId,
         disabled:!canUseNormalShop(ui)||!affordable,title:!canUseNormalShop(ui)?blocker(ui):affordable?'Mua '+name:'Chưa đủ tiền.',
         onClick:()=>openNormalShopPurchase(ui,offer)}));
     }

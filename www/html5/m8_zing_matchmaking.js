@@ -93,7 +93,14 @@ export function createZingMatchmakingOverlay(ui) {
   cancelBtn.append(rezArt(MATCH_REZ.stopBtn, 'm8-zing-stop-img'));
   const cancelCaption = element('span', null, 'm8-zing-cancel-caption');
   cancelCaption.append(rezArt(MATCH_REZ.wordCancel, 'm8-zing-cancel-word'), element('span', 'Hủy ghép'));
-  cancelWrap.append(cancelBtn, cancelCaption);
+
+  const readyBtn = element('button', 'XUẤT CHIẾN', 'm8-zing-ready-btn');
+  readyBtn.type = 'button';
+  readyBtn.dataset.testid = 'zing-matchmaking-ready';
+  readyBtn.title = 'Ấn Sẵn Sàng để xuất chiến ngay!';
+  readyBtn.style.display = 'none';
+
+  cancelWrap.append(cancelBtn, cancelCaption, readyBtn);
 
   card.append(bg, radarWrap, info, cancelWrap);
   root.append(card);
@@ -132,6 +139,16 @@ export function createZingMatchmakingOverlay(ui) {
   cancelBtn.addEventListener('click', event => {
     event.stopPropagation();
     cancelActive();
+  });
+
+  readyBtn.addEventListener('click', event => {
+    event.stopPropagation();
+    if (localSession && !localSession.cancelled && !localSession.committing) {
+      clearTimeout(localSession.doneTimer);
+      localSession.committing = true;
+      localSession.resolve(true);
+      sync();
+    }
   });
 
   if (typeof window !== 'undefined') {
@@ -197,6 +214,10 @@ export function createZingMatchmakingOverlay(ui) {
       setText(estLabel, `Dự kiến: 00:0${Math.max(1, localSession.targetSec)}`);
       setText(tipLine, localSession.tip);
       cancelBtn.disabled = Boolean(localSession.committing);
+      readyBtn.style.display = 'inline-flex';
+      readyBtn.textContent = 'XUẤT CHIẾN';
+      cancelBtn.style.display = localSession.committing ? 'none' : 'block';
+      cancelCaption.style.display = localSession.committing ? 'none' : 'flex';
     } else if (rankedActive) {
       const elapsedSec = Math.floor((now - rankedStartedAt) / 1000);
       if (elapsedSec !== lastBeepSec) {
@@ -206,12 +227,16 @@ export function createZingMatchmakingOverlay(ui) {
       const rem = rankQueueSeconds(state, now);
       setText(headerBadge, 'ĐẤU XẾP HẠNG · TÌM ĐỐI THỦ');
       setText(wordSub, queue.status === 'reserved'
-        ? 'Đã tìm thấy trận đấu! Đang mở chọn Tank…'
+        ? 'Đã tìm thấy trận đấu! Bấm Xuất Chiến hoặc đang vào trận…'
         : 'Đang dò tìm người chơi cùng bậc xếp hạng…');
       setText(timerDigits, formatMMSS(elapsedSec));
       setText(estLabel, queue.status === 'reserved' ? 'Đã ghép thành công!' : `Tự động bổ sung đội hình sau: 00:0${Math.min(9, rem)}`);
       setText(tipLine, 'Mẹo: Có thể bấm nút Đỏ bên phải hoặc nhấn phím Esc để hủy ghép bất kỳ lúc nào.');
       cancelBtn.disabled = Boolean(state.play?.busy || queue.status === 'reserved');
+      readyBtn.style.display = queue.status === 'reserved' ? 'inline-flex' : 'none';
+      readyBtn.textContent = 'XUẤT CHIẾN';
+      cancelBtn.style.display = queue.status === 'reserved' ? 'none' : 'block';
+      cancelCaption.style.display = queue.status === 'reserved' ? 'none' : 'flex';
     }
   }
 
