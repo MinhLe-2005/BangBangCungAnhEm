@@ -24,25 +24,43 @@ const ONLINE_STATUS_VI = {
 };
 
 const ICON_URLS = {
-  checkin: '/rez/zh_CN/gui_summer/controls/main/bcb1580c215bfb14931e975210e9fcad.png',
-  newbie: '/rez/zh_CN/gui_summer/controls/main/96b26cba29d53c84f359d0c162d747e3.png',
+  // Left rail (matching cf4vn.bar/play/)
+  quests: '/rez/zh_CN/gui_summer/controls/main/22749ae5357a0358209236ecf6341810.png',
+  vip: '/rez/zh_CN/gui_summer/controls/main/ead9977ae206d679ebb02214d192f190.png',
+  checkin: '/rez/zh_CN/gui_summer/controls/main/e352b3471ab4b9f11965c689504c8638.png',
+  wheel: '/rez/zh_CN/gui_summer/controls/main/1fa91ac72e386b0952cfaa582d51d2d6.png',
+  // Top-right 7 event buttons (matching cf4vn.bar/play/)
+  growth: '/rez/zh_CN/gui_summer/controls/main/afda3f8a425a42c4dcee3a22585a8d75.png',
   daily: '/rez/zh_CN/gui_summer/controls/main/959bbb649aca016cbb221bbb1f7aa9d5.png',
-  giftcode: '/rez/zh_CN/gui_summer/controls/main/644befe786ce955084a371c2211391ed.png',
-  wheel: '/rez/zh_CN/gui_summer/controls/main/9d9928cfdd94db5365794099e8f72ed3.png',
-  quests: '/rez/zh_CN/gui_summer/controls/main/d60c99ed729cca3f1970fd2116a71bac.png',
-  worldboss: '/rez/zh_CN/gui_summer/controls/main/6392b66b5b3b4889c14e38383f8a82d4.png',
-  friends: '/rez/zh_CN/gui_summer/controls/main/c1c0e9addb3733574d97855c61852b78.png',
+  mystery: '/rez/zh_CN/gui_summer/controls/main/4d04fecb722a405aadcbd507777077e5.png',
+  newbie: '/rez/zh_CN/gui_summer/controls/main/d1d08d321bda3abe1cea8d8b5f6cc5bd.png',
+  bonus: '/rez/zh_CN/gui_summer/controls/main/7b1a3cfada648c3d54d707c4b5c14d0f.png',
+  monthly: '/rez/zh_CN/gui_summer/controls/main/d686acb776454171c2de73c1592f265c.png',
+  firstgift: '/rez/zh_CN/gui_summer/controls/main/15e9eb43dbbb135432fcbeb3ab49da7b.png',
+  // Right rail (matching cf4vn.bar/play/)
+  exchange: '/rez/zh_CN/gui_summer/controls/main/1d6898867b9d1fdf84dfd820b5bf3b89.png',
+  joyexchange: '/rez/zh_CN/gui_summer/controls/main/32be3fdb4baa48a7fb2b22dbef74936b.png',
+  guide: '/rez/zh_CN/gui_summer/controls/main/2007dbe4602502bbcb784accfc607b40.png',
 };
 
 export const LOBBY_EVENT_BUTTONS = Object.freeze([
-  {tab: 'newbie', label: 'Quà Newbie', icon: ICON_URLS.newbie, labelImg: '/rez/zh_CN/gui_summer/controls/main/c6f5f7e16c1cde4c0b49db69303e9fab.png', fallback: '🎁'},
-  {tab: 'daily', label: 'Quà Mỗi Ngày', icon: ICON_URLS.daily, labelImg: '/rez/zh_CN/gui_summer/controls/main/9b5bc67e3e25c01a7793e72a6abf25d1.png', fallback: '🎉'},
-  {tab: 'daily', label: 'Vui Đổi Thưởng', icon: ICON_URLS.giftcode, labelImg: '/rez/zh_CN/gui_summer/controls/main/5ac037a024c75246b837b119efff0241.png', testId: 'm8-lobby-event-code', fallback: '🎫'},
-  {tab: '', action: 'worldboss', label: 'Boss Thế Giới', icon: ICON_URLS.worldboss, testId: 'm8-lobby-event-boss', fallback: '👾'},
-  {tab: '', action: 'friends', label: 'Bạn Online', icon: ICON_URLS.friends, testId: 'm8-lobby-event-friends', fallback: '👥'},
-  {tab: 'checkin', placement: 'left', label: 'Báo Danh', icon: ICON_URLS.checkin, fallback: '📅'},
-  {tab: 'wheel', placement: 'left', label: 'Vòng Quay', icon: ICON_URLS.wheel, fallback: '🎡'},
-  {tab: 'quests', placement: 'left', label: 'Nhiệm Vụ', icon: ICON_URLS.quests, fallback: '📜'},
+  // Top-right bar (7 buttons)
+  {tab: 'growth', placement: 'top', label: 'Quà Tr.Thành', icon: ICON_URLS.growth, labelImg: '/rez/zh_CN/gui_summer/controls/main/e6785f13188b876f8d35cc608e092cc7.png', fallback: '🎁'},
+  {tab: 'daily', placement: 'top', label: 'Quà Mỗi Ngày', icon: ICON_URLS.daily, labelImg: '/rez/zh_CN/gui_summer/controls/main/9b5bc67e3e25c01a7793e72a6abf25d1.png', fallback: '🎉'},
+  {tab: 'mystery', placement: 'top', label: 'Tiệm Thần Bí', icon: ICON_URLS.mystery, labelImg: '/rez/zh_CN/gui_summer/controls/main/5e28c43a73f3d9e6c23c8d5349b1c874.png', fallback: '🛍️'},
+  {tab: 'newbie', placement: 'top', label: 'Quà Newbie', icon: ICON_URLS.newbie, labelImg: '/rez/zh_CN/gui_summer/controls/main/c6f5f7e16c1cde4c0b49db69303e9fab.png', fallback: '🎊'},
+  {tab: 'bonus', placement: 'top', label: 'Nạp Tích Lũy', icon: ICON_URLS.bonus, labelImg: '/rez/zh_CN/gui_summer/controls/main/6defcf653bb47a594a0e9bd65b0c5751.png', fallback: '🐷'},
+  {tab: 'monthly', placement: 'top', label: 'Phúc Lợi Thẻ Tháng', icon: ICON_URLS.monthly, labelImg: '/rez/zh_CN/gui_summer/controls/main/532be55ff7a744c605f74c549c45a9f7.png', fallback: '💳'},
+  {tab: 'firstgift', placement: 'top', label: 'Quà Nạp Lần Đầu', icon: ICON_URLS.firstgift, labelImg: '/rez/zh_CN/gui_summer/controls/main/2a982b6ade763ec0a13e421efa88810a.png', fallback: '📦'},
+  // Left rail (4 buttons)
+  {tab: 'quests', placement: 'left', label: 'N.Vụ', icon: ICON_URLS.quests, labelImg: '/rez/zh_CN/gui_summer/controls/main/80601f5e73bbce8e5016414d4e828ddb.png', fallback: '📜'},
+  {tab: 'vip', placement: 'left', label: 'VIP', icon: ICON_URLS.vip, labelImg: '/rez/zh_CN/gui_summer/controls/main/973754b7213b6e841f60659a1ab0054a.png', fallback: '💎'},
+  {tab: 'checkin', placement: 'left', label: 'Đ.D Ngày', icon: ICON_URLS.checkin, labelImg: '/rez/zh_CN/gui_summer/controls/main/32d5b477d8841891ca1b7702cbdf94e5.png', fallback: '📅'},
+  {tab: 'wheel', placement: 'left', label: 'Vòng Quay Bí Ẩn', icon: ICON_URLS.wheel, labelImg: '/rez/zh_CN/gui_summer/controls/main/5e7711f742e53ff2b29e88614120d03a.png', fallback: '🎡'},
+  // Right rail (3 buttons)
+  {tab: 'daily', placement: 'right', label: 'Đổi', icon: ICON_URLS.exchange, labelImg: '/rez/zh_CN/gui_summer/controls/main/422f1de284baa347997057a3fcaacc27.png', testId: 'm8-lobby-event-code', fallback: '🔄'},
+  {tab: '', action: 'casual', placement: 'right', label: 'Vui Đổi Thưởng', icon: ICON_URLS.joyexchange, labelImg: '/rez/zh_CN/gui_summer/controls/main/5ac037a024c75246b837b119efff0241.png', testId: 'm8-lobby-event-joy', fallback: '🎯'},
+  {tab: 'guide', placement: 'right', label: 'Sổ Tay Huấn Luyện', icon: ICON_URLS.guide, labelImg: '/rez/zh_CN/gui_summer/controls/main/2c480f83a6235cf0abb2c9c7eb177929.png', testId: 'm8-lobby-event-guide', fallback: '📘'},
 ]);
 
 function eventIcon(url, fallback) {
@@ -356,6 +374,144 @@ export function openEventsDialog(ui, initialTab = 'checkin') {
     body.append(grid);
   };
 
+  const EXTENDED_META = {
+    growth: 'Quà Tr.Thành',
+    vip: 'Đặc Quyền VIP',
+    mystery: 'Tiệm Thần Bí',
+    bonus: 'Nạp Tích Lũy',
+    monthly: 'Thẻ Tháng',
+    firstgift: 'Quà Nạp Lần Đầu',
+    guide: 'Sổ Tay Huấn Luyện',
+  };
+
+  const renderExtendedTab = (tabId, ev) => {
+    const modalBody = tabsRow.parentElement?.querySelector('.m8-events-body');
+    if (!modalBody) return;
+    const state = uiState(ui) || {};
+    const userLevel = Math.max(1, Number(state.user?.level || ev?.level || 1));
+    const closeAndGo = (fn) => {
+      const shade = tabsRow.closest('.m8-events-shade');
+      if (shade) shade.remove();
+      fn();
+    };
+    const mk = (tag, cls, text = '') => {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text) node.textContent = text;
+      return node;
+    };
+    const head = mk('div', 'm8-checkin-head');
+    const headLeft = mk('div', '');
+    const titleEl = mk('h3', '', EXTENDED_META[tabId] || 'Sự Kiện');
+    const subEl = mk('div', 'm8-checkin-reward-preview');
+    headLeft.append(titleEl, subEl);
+    const ctaBtn = mk('button', 'm8-events-claim-btn');
+    ctaBtn.type = 'button';
+    head.append(headLeft, ctaBtn);
+    const grid = mk('div', 'm8-events-card-grid');
+
+    const addCard = (title, desc, btnText, onClick, disabled = false) => {
+      const card = mk('div', 'm8-events-card');
+      const info = mk('div', 'm8-events-card-info');
+      info.append(mk('strong', '', title), mk('span', '', desc));
+      const b = mk('button', 'm8-events-claim-btn', btnText);
+      b.type = 'button';
+      b.disabled = disabled;
+      b.addEventListener('click', onClick);
+      card.append(info, b);
+      grid.append(card);
+    };
+
+    if (tabId === 'growth') {
+      subEl.textContent = `Cấp độ hiện tại: LV.${userLevel} · Tăng cấp nhận Xu, Vàng và Đá Cường Hóa`;
+      ctaBtn.textContent = 'Làm Nhiệm Vụ';
+      ctaBtn.addEventListener('click', () => { activeTab = 'quests'; render(); });
+      for (const [reqLv, reward] of [[3, '1.000 Bạc + 2 Đá CH Lv1'], [5, '200 Xu + 2.500 Bạc'], [10, '500 Xu + Mảnh Tank Hiếm'], [15, '1.000 Xu + Chip Siêu Dẫn'], [20, '2.000 Xu + Đá CH Lv3'], [25, '5.000 Xu + Trang Bị Cam']]) {
+        const unlocked = userLevel >= reqLv;
+        addCard(`Đạt Cấp LV.${reqLv}`, reward, unlocked ? 'Đã mở mốc' : `Thiếu ${reqLv - userLevel} cấp`, () => { activeTab = unlocked ? 'daily' : 'quests'; render(); }, false);
+      }
+    } else if (tabId === 'vip') {
+      const vipLv = Number(state.user?.vip || state.user?.vipLevel || 0);
+      subEl.textContent = `Cấp VIP hiện tại: VIP ${vipLv} · Ưu đãi báo danh x2, EXP chiến đấu & phòng thi đấu`;
+      ctaBtn.textContent = 'Xem Hồ Sơ';
+      ctaBtn.addEventListener('click', () => closeAndGo(() => ui.navigate('profile')));
+      for (const [lv, title, perk] of [
+        [1, 'VIP 1 · Tân Binh Hoàng Gia', '+10% EXP & Bạc sau mỗi trận'],
+        [2, 'VIP 2 · Chiến Binh Tinh Anh', 'Mở khóa quà Báo Danh VIP & +1 lượt Vòng Quay'],
+        [3, 'VIP 3 · Chỉ Huy Chiến Trường', '+15% sát thương PvE & Ưu tiên chọn đội'],
+        [4, 'VIP 4 · Nguyên Soái Đảo Hè', 'Huy hiệu khung tên vàng & Quà tuần đặc biệt'],
+      ]) {
+        const active = vipLv >= lv;
+        addCard(title, perk, active ? 'Đang kích hoạt' : 'Mở Quà & Code', () => { activeTab = 'daily'; render(); });
+      }
+    } else if (tabId === 'mystery') {
+      subEl.textContent = 'Gói ưu đãi Tank hiếm, Đá cường hóa & Linh kiện đặc biệt hôm nay';
+      ctaBtn.textContent = 'Vào Cửa Hàng';
+      ctaBtn.addEventListener('click', () => closeAndGo(() => ui.navigate('shop')));
+      for (const [name, deal] of [
+        ['Gundam · Pháo Binh Hạng Nặng', 'Mở khóa vĩnh viễn tại Shop Chiến Tank'],
+        ['Iron Man · Pháo Laser Xuyên Giáp', 'Ưu đãi gói Tank Công Nghệ Cao'],
+        ['Spider-Man · Cơ Động & Khống Chế', 'Bộ kỹ năng dồn sát thương cực nhanh'],
+        ['Kho Đá Cường Hóa & Mảnh Ghép', 'Nâng cấp sao & chỉ số Tank tại Gara'],
+      ]) {
+        addCard(name, deal, 'Mở Shop', () => closeAndGo(() => ui.navigate('shop')));
+      }
+    } else if (tabId === 'bonus') {
+      subEl.textContent = 'Mốc tích lũy nhận Xu, Vàng và Code sự kiện cuối tuần';
+      ctaBtn.textContent = 'Nhập Giftcode';
+      ctaBtn.addEventListener('click', () => { activeTab = 'daily'; render(); });
+      for (const [title, reward] of [
+        ['Mốc 1 · Nhập Code BANGBANGAE', 'Nhận ngay 500 Xu + 5.000 Bạc miễn phí'],
+        ['Mốc 2 · Nhập Code TANTHU', 'Nhận gói khởi đầu 300 Xu + Vàng + Đá CH'],
+        ['Mốc 3 · Nhập Code CUOITUAN', 'Quà cuối tuần + Vé Vòng Quay Bí Ẩn'],
+        ['Mốc 4 · Báo Danh Tích Lũy 21 Ngày', 'Nhận Rương Quà Hiếm ở tab Báo Danh'],
+      ]) {
+        addCard(title, reward, 'Nhận Ngay', () => { activeTab = 'daily'; render(); });
+      }
+    } else if (tabId === 'monthly') {
+      subEl.textContent = 'Đặc quyền Thẻ Tháng: nhận thưởng mỗi ngày liên tục trong 30 ngày';
+      ctaBtn.textContent = 'Nhận Quà Ngày';
+      ctaBtn.addEventListener('click', () => { activeTab = 'checkin'; render(); });
+      for (const [title, desc, target] of [
+        ['Phúc lợi mỗi ngày', '+Xu & Bạc điểm danh hàng ngày tại Đ.D Ngày', 'checkin'],
+        ['Thêm lượt Vòng Quay Bí Ẩn', 'Thử vận may quay Tank & Vật phẩm hiếm', 'wheel'],
+        ['Quà Online theo mốc phút', 'Online càng lâu nhận thưởng càng lớn', 'daily'],
+        ['Quà Tân Thủ 7 Ngày', 'Đăng nhập đủ 7 ngày nhận trọn bộ trang bị', 'newbie'],
+      ]) {
+        addCard(title, desc, 'Mở Mục Này', () => { activeTab = target; render(); });
+      }
+    } else if (tabId === 'firstgift') {
+      subEl.textContent = 'Gói Quà Lần Đầu dành cho chỉ huy mới cập bến Đảo Hè Bang Bang';
+      ctaBtn.textContent = 'Nhận Quà Tân Thủ';
+      ctaBtn.addEventListener('click', () => { activeTab = 'newbie'; render(); });
+      for (const [title, desc, target] of [
+        ['Quà Tân Thủ 7 Ngày', 'Mở khóa quà đăng nhập ngày 1–7 miễn phí', 'newbie'],
+        ['Code Khởi Nghiệp TANTHU', 'Vào mục Quà & Giftcode để đổi xu tân thủ', 'daily'],
+        ['Chọn & Thử Tank tại Gara', 'Đổi Tank chủ lực & nâng cấp kỹ năng', 'garage'],
+        ['Thử Sức Ngay Tại So Tài', 'Tìm trận nhanh ngẫu nhiên & luyện tay', 'casual'],
+      ]) {
+        addCard(title, desc, 'Thực Hiện', () => {
+          if (target === 'garage') closeAndGo(() => ui.navigate('garage'));
+          else if (target === 'casual') closeAndGo(() => { ui.hallKind = 'normal'; ui.navigate('hall'); });
+          else { activeTab = target; render(); }
+        });
+      }
+    } else {
+      subEl.textContent = 'Hướng dẫn phím tắt chiến đấu, chế độ chơi & Boss Thế Giới';
+      ctaBtn.textContent = 'Đánh Boss Ngay';
+      ctaBtn.addEventListener('click', () => closeAndGo(() => ui.navigate('worldboss')));
+      for (const [title, desc, action] of [
+        ['Điều Khiển Tank (Phím Tắt)', 'WASD/Mũi tên: Di chuyển · Chuột trái: Bắn · R / E / Space / Q: Kỹ năng', null],
+        ['So Tài & Xếp Hạng 5v5', 'Vào Đấu Trường -> Chọn So Tài (random) hoặc X.Hạng (Pick theo lượt)', () => closeAndGo(() => { ui.hallKind = 'normal'; ui.navigate('hall'); })],
+        ['Phụ Bản PvE Tổ Đội', 'Vượt ải đánh Boss nhận linh kiện, nguyên liệu & đá cường hóa', () => closeAndGo(() => ui.navigate('pve'))],
+        ['Boss Thế Giới', 'Săn Boss Thế Giới nhận phần thưởng xếp hạng sát thương', () => closeAndGo(() => ui.navigate('worldboss'))],
+      ]) {
+        addCard(title, desc, action ? 'Mở Ngay' : 'Đã Hiểu', action || (() => closeAndGo(() => {})));
+      }
+    }
+    modalBody.append(head, grid);
+  };
+
   const render = () => {
     const ev = uiState(ui)?.events;
     tabsRow.replaceChildren();
@@ -366,6 +522,7 @@ export function openEventsDialog(ui, initialTab = 'checkin') {
       ['wheel', 'Vòng Quay', ev && ev.spins_left > 0],
       ['quests', 'Nhiệm Vụ Ngày', ev && ev.quests?.some(q => q.done && !q.claimed)],
     ];
+    if (EXTENDED_META[activeTab]) tabMeta.push([activeTab, EXTENDED_META[activeTab], false]);
     for (const [id, label, hasDot] of tabMeta) {
       const b = actionButton(label, () => { if (spinning) return; activeTab = id; render(); }, {
         className: `m8-events-tab${activeTab === id ? ' is-active' : ''}`,
@@ -384,6 +541,7 @@ export function openEventsDialog(ui, initialTab = 'checkin') {
     else if (activeTab === 'daily') renderDaily(ev);
     else if (activeTab === 'wheel') renderWheel(ev);
     else if (activeTab === 'quests') renderQuests(ev);
+    else renderExtendedTab(activeTab, ev);
   };
 
   shade.addEventListener('keydown', e => {
