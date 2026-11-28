@@ -4,7 +4,7 @@ import struct
 
 from battle_runtime import TankActions
 from combat_data import table_row
-from combat_geometry import actor_contact, circle_contact, point_at
+from combat_geometry import actor_contact, circle_contact, point_at, rect_contact
 from combat_math import D
 from combat_protocol import props,scene,stop_move
 from melee_common import aimed,enemies,accept_water_reclip,prepare_displacement
@@ -120,6 +120,21 @@ class DeadpoolActions(TankActions):
         self._queue(now+min(20,duration),'deadpool_push',cast)
         return packets+self._buff(344303,now,target.id,duration=duration)+[scene(moves=(self._move_event(target.motion[1],720,1,target.id),))]
 
+    def _target_landing(self, pos, now):
+        pos = tuple(round(v) for v in pos)
+        if (self.arena.geometry.in_playable_region(pos) and
+            self.arena.geometry.wall_contact(pos, pos, 35.999) is None and
+            rect_contact(pos, pos, self.arena.water_rects(now), 35.999) is None):
+            return pos
+        for dist in (12, 24, 36, 48, 72):
+            for dx, dy in ((0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1)):
+                cand = self.arena.geometry.clamp_tank_position((pos[0] + dx * dist, pos[1] + dy * dist))
+                if (self.arena.geometry.in_playable_region(cand) and
+                    self.arena.geometry.wall_contact(cand, cand, 35.999) is None and
+                    rect_contact(cand, cand, self.arena.water_rects(now), 35.999) is None):
+                    return cand
+        return self.blink_destination(self.position_at(now), pos)
+
     def _event(self,now,kind,data):
         if kind=='deadpool_return':
             cast,=data
@@ -138,7 +153,7 @@ class DeadpoolActions(TankActions):
             if (not target or not target.alive or target.generation!=cast['target_generation']
                     or target.is_untargetable() or not target.has_buff(344211,now)
                     or target.buff_versions.get(344211)!=cast['version']):return []
-            start=self.position_at(now);dest=self.blink_destination(start,target.position_at(now))
+            start=self.position_at(now);dest=self._target_landing(target.position_at(now),now)
             self.position,self.motion,self.forced_until=dest,None,now
             packets=[scene(moves=(self._move_event(dest,0,5),)),scene(skills=(self._skill_event(344202,start,dest,target.id),))]
             packets.extend(self.damage((target.max_hp-target.hp)*D('.25'),now,target=target,school='true')[0])
@@ -192,8 +207,6 @@ class DeadpoolActions(TankActions):
             # Native STARGET_OBJ_NEAREST may submit target=0; the marked
             # actor is selected by the server, never by mouse coordinates.
             if not target or target_id not in (0,target.id) or target.is_untargetable() or math.dist(start,target.position_at(now))>600:return []
-            from bot_ai import team_visible
-            if not team_visible(self.arena,self,target,now):return []
             self.ready=dict(self.mark,slot=1,skill=344202,dest=target.position_at(now),end=now+50)
             self._queue(now+50,'deadpool_recast',self.ready)
             return self.remove_buff(344212,now)+[scene(skills=(self._skill_event(344202,start,target.position_at(now),target.id,ready=1),))]
@@ -201,8 +214,6 @@ class DeadpoolActions(TankActions):
         if slot==2:
             target=self.arena.actors.get(target_id)
             if not target or target not in enemies(self) or math.dist(start,target.position_at(now))>168:return []
-            from bot_ai import team_visible
-            if not team_visible(self.arena,self,target,now):return []
         power=self.combat_stat('iAttack',now)
         self.cooldowns[slot]=now+self.skill_cooldown({0:self.fire_interval(now),1:6000,2:15000,10:8000}[slot], slot)
         packets=[self._cooldown(slot)]
