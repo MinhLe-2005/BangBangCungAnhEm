@@ -288,6 +288,10 @@ class MultiplayerGate:
         s['room'] = dict(room_id=0, camp=1, ready=1, room_type=2, map_id=19, mode=3, state=0)
         bot_setup.configure_room(s, self.db, setup=setup)
         if payload is not None:
+            if len(payload) >= 10:
+                password = struct.unpack_from('<I', payload, 6)[0]
+                if password:
+                    s['room']['password'] = str(password)
             name, _ = self.wire.characters.read_string(payload, 10)
             if name.strip():
                 s['room']['name'] = name.strip()[:80]
@@ -396,7 +400,6 @@ class MultiplayerGate:
             policies = {str(camp): 'elite_v1' if ranked_matches.section(max(ratings[camp] or fallback))['type']
                         >= ranked_matches.PRO_MIN_SECTION_TYPE else 'legacy' for camp in (1, 2)}
             self.hub.set_rank_policies(room['room_id'], policies)
-            self.hub.begin_selection(self.profile, self.generation)
             return room
         except Exception:
             self.hub.release_rank_group(group['reservation_id'])
@@ -502,14 +505,20 @@ class MultiplayerGate:
                 left = next((e for e in events if e['kind'] == 'room_left'), {})
                 self._clear_local(reason=left.get('reason', 'left'), actor=left.get('actor_id'))
         elif room['phase'] == 'waiting' and not self.started_room:
-            if self.selection_room:
-                self._restore_primary()
-                self.state['battle'] = None
-                self.selection_room = None
-                self.selection_key = None
-                self._send([(1017, b'')])
-            if force or self.room_revision != room['revision']:
-                self._send_room(room)
+            if room['ranked']:
+                humans = [s for s in room['seats'] if s and s['kind'] == 'human']
+                if humans and all(s['connected'] and s['ready'] for s in humans) and room['owner_id'] == self.profile:
+                    self.hub.begin_selection(self.profile, self.generation)
+                    room = self._room()
+            if room and room['phase'] == 'waiting':
+                if self.selection_room:
+                    self._restore_primary()
+                    self.state['battle'] = None
+                    self.selection_room = None
+                    self.selection_key = None
+                    self._send([(1017, b'')])
+                if force or self.room_revision != room['revision']:
+                    self._send_room(room)
         elif room['phase'] == 'selecting':
             if (self.selection_room != room['room_id'] or self.selection_key != room['selection_id']
                     or any(e['kind'] == 'resync_required' for e in events)):

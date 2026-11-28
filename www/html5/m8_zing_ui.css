@@ -532,155 +532,223 @@ body .m811-create-form select {
   justify-content: center;
 }
 
-/* 3. 10-Player Ready Accept (Lien Quan / ZingMe Match Found Style) */
-.m8-zing-ready-card {
+/* 3. Authentic BangBang Flash Matchmaking (Image 3) & Match Confirmation (Image 10) */
+/* Image 3: ĐANG PHỐI HỢP, HÃY ĐỢI ... */
+.m8-bangbang-search-card {
   position: relative;
-  width: 760px;
-  min-height: 350px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  padding: 24px 32px;
-  background: radial-gradient(circle at center, rgba(10, 48, 86, 0.96), rgba(4, 20, 42, 0.98));
-  border: 2px solid #5bc6ff;
+  justify-content: center;
+  padding: 16px 28px;
+  background: radial-gradient(circle at center, rgba(6, 38, 70, 0.94), rgba(2, 18, 36, 0.96));
+  border: 2px solid #54c8ff;
   border-radius: 16px;
-  box-shadow: 0 0 35px rgba(0, 150, 255, 0.45), inset 0 0 24px rgba(0, 80, 160, 0.35);
-  animation: m8-zing-card-in 0.25s cubic-bezier(0.2, 1.15, 0.4, 1) both;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.75), 0 0 20px rgba(0, 180, 255, 0.4);
+  gap: 8px;
+  animation: m8-zing-card-in 0.22s ease-out both;
   z-index: 10;
 }
-.m8-zing-ready-header {
+.m8-bangbang-search-title {
+  margin: 0;
+  font: 900 16px "Trebuchet MS", Tahoma, Arial, sans-serif;
+  color: #00e5ff;
+  text-shadow: 0 0 10px rgba(0, 229, 255, 0.8), 0 2px 4px #000;
+  letter-spacing: 0.8px;
+}
+.m8-bangbang-search-timer {
+  font: 900 36px/1 "Trebuchet MS", Tahoma, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff200;
+  text-shadow: 0 2px 0 #583e00, 0 0 14px rgba(255, 242, 0, 0.75);
+  letter-spacing: 2px;
+}
+.m8-bangbang-search-cancel-btn {
+  padding: 8px 28px;
+  border-radius: 20px;
+  border: 2px solid #ffffff;
+  background: linear-gradient(180deg, #ff9e00, #d95500);
+  font: 900 15px Tahoma, Arial, sans-serif;
+  color: #ffffff;
+  text-shadow: 0 1px 2px #441800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(217, 85, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  transition: transform 0.1s ease, filter 0.1s ease;
+}
+.m8-bangbang-search-cancel-btn:hover {
+  transform: scale(1.05);
+  filter: brightness(1.15);
+}
+.m8-bangbang-search-est {
+  font: bold 12px Tahoma, Arial, sans-serif;
+  color: #a5e8ff;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* Image 10: TÌM THÀNH CÔNG (Battle Confirm Popup) */
+.m8-battle-confirm-dialog {
+  position: relative;
+  width: 467px;
+  height: 345px;
+  background: url('/rez/zh_CN/gui_summer/controls/battleconfirm/224dfe3b4a900222ba48c8f9743a2ad5.png') no-repeat center;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  padding: 18px 24px 20px;
+  animation: m8-zing-card-in 0.25s cubic-bezier(0.2, 1.15, 0.4, 1) both;
+  z-index: 20;
 }
-.m8-zing-ready-title {
+.m8-battle-confirm-title {
   margin: 0;
   font: 900 24px "Trebuchet MS", Tahoma, Arial, sans-serif;
-  color: #ffe95c;
-  text-shadow: 0 2px 0 #7b3c00, 0 0 16px rgba(255, 214, 64, 0.7);
+  background: linear-gradient(180deg, #fff775 0%, #ff8c00 70%, #d62000 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8));
   letter-spacing: 1.5px;
 }
-.m8-zing-ready-mode {
-  padding: 3px 16px;
-  border-radius: 10px;
-  background: rgba(0, 80, 160, 0.65);
-  border: 1px solid rgba(120, 220, 255, 0.6);
-  font: bold 12px Tahoma, sans-serif;
-  color: #9fe5ff;
+.m8-battle-confirm-subrow {
+  width: 360px;
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 12px;
+  font: bold 12px Tahoma, Arial, sans-serif;
+  color: #d4f2ff;
+  text-shadow: 0 1px 2px #001e38;
 }
-.m8-zing-ready-timer-box {
+.m8-battle-confirm-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 60px);
+  grid-template-rows: repeat(2, 60px);
+  gap: 12px 10px;
+  margin-bottom: 20px;
+}
+.m8-battle-confirm-slot {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  background: url('/rez/zh_CN/gui_summer/controls/battleconfirm/03d54eb12bd461bd070fbb4fe6e2d289.png') no-repeat center;
+  background-size: contain;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease;
+}
+.m8-battle-confirm-slot.ready {
+  background: url('/rez/zh_CN/gui_summer/controls/battleconfirm/a1041f71af0072ead98d8ca1cbc47868.png') no-repeat center;
+  background-size: contain;
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 8px rgba(80, 255, 120, 0.8));
+}
+.m8-battle-confirm-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  object-fit: cover;
+  opacity: 0.65;
+  transition: opacity 0.2s ease;
+}
+.m8-battle-confirm-slot.ready .m8-battle-confirm-avatar {
+  opacity: 1;
+}
+.m8-battle-confirm-check {
   position: absolute;
-  top: 18px;
-  right: 24px;
+  font: 900 24px Tahoma, sans-serif;
+  color: #39ff14;
+  text-shadow: 0 0 8px #00ff00;
+  display: none;
+}
+.m8-battle-confirm-slot.ready .m8-battle-confirm-check {
+  display: block;
+}
+.m8-battle-confirm-enter-btn {
+  width: 103px;
+  height: 41px;
+  border: none;
+  background: url('/rez/zh_CN/gui_summer/controls/battleconfirm/e5f8eb6d3d86d0d7e799998abdc091c1.png') no-repeat center;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.1s ease;
+  animation: m8-ready-btn-pulse 1.4s infinite ease-in-out;
+}
+.m8-battle-confirm-enter-btn:hover:not(:disabled) {
+  transform: scale(1.08);
+  filter: brightness(1.2);
+}
+.m8-battle-confirm-enter-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+  animation: none;
+}
+
+/* 4. Authentic Create Team (TẠO ĐỘI) & Find Team (TÌM ĐỘI) controls */
+.m8-bangbang-pass-row {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  border: 2px solid #ffcc00;
-  background: rgba(4, 28, 54, 0.92);
-  box-shadow: 0 0 14px rgba(255, 204, 0, 0.55);
-  justify-content: center;
+  gap: 8px;
 }
-.m8-zing-ready-timer-num {
-  font: 900 22px "Trebuchet MS", sans-serif;
-  color: #ffdd44;
-  line-height: 1;
-}
-.m8-zing-ready-timer-label {
-  font: bold 9px Tahoma, sans-serif;
-  color: #ffea88;
-  letter-spacing: 0.5px;
-}
-.m8-zing-ready-slots-wrap {
-  display: flex;
+.m8-bangbang-pass-toggle {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  width: 100%;
-  margin: 16px 0;
+  gap: 4px;
+  font: bold 12px Tahoma, Arial, sans-serif;
+  color: #ffe875;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.m8-zing-ready-team {
+.m8-bangbang-pass-check {
+  width: 15px !important;
+  height: 15px !important;
+  flex: none !important;
+  accent-color: #ff9c1a;
+  cursor: pointer;
+}
+.m8-bangbang-mode-row {
   display: flex;
   gap: 10px;
 }
-.m8-zing-ready-vs {
-  font: 900 24px "Trebuchet MS", sans-serif;
-  color: #ffaa33;
-  text-shadow: 0 0 10px #ff6600;
-}
-.m8-zing-ready-slot {
-  position: relative;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  border: 2.5px solid rgba(80, 160, 240, 0.45);
-  background: rgba(6, 30, 56, 0.85);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-  overflow: hidden;
-}
-.m8-zing-ready-slot.is-self {
-  border-color: #ffd700;
-  box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
-}
-.m8-zing-ready-slot.ready {
-  border-color: #39ff14 !important;
-  background: radial-gradient(circle, rgba(20, 120, 40, 0.9), rgba(6, 40, 16, 0.95)) !important;
-  box-shadow: 0 0 14px #39ff14, inset 0 0 8px #39ff14 !important;
-  transform: scale(1.08);
-}
-.m8-zing-ready-slot-text {
-  font: bold 11px Tahoma, sans-serif;
-  color: #9cd5ff;
-}
-.m8-zing-ready-slot.ready .m8-zing-ready-slot-text {
-  display: none;
-}
-.m8-zing-ready-check {
-  font: 900 26px Tahoma, sans-serif;
-  color: #39ff14;
-  text-shadow: 0 0 8px #00ff00;
-}
-.m8-zing-ready-status {
-  margin-bottom: 12px;
-}
-.m8-zing-ready-counter {
-  font: bold 14px Tahoma, sans-serif;
-  color: #d8f4ff;
-  letter-spacing: 0.5px;
-}
-.m8-zing-ready-confirm-btn {
-  padding: 12px 52px;
-  border-radius: 28px;
-  border: 2px solid #ffe169;
-  background: linear-gradient(180deg, #ff8c00, #d93800);
-  font: 900 20px "Trebuchet MS", Tahoma, sans-serif;
-  color: #ffffff;
-  text-shadow: 0 2px 2px #5a1200;
+.m8-bangbang-mode-pill {
+  flex: 1;
+  padding: 7px 14px;
+  border-radius: 7px;
+  border: 1.5px solid #59c8ff;
+  background: linear-gradient(180deg, #0b5c8c, #063858);
+  color: #bcefff;
+  font: 900 13px Tahoma, Arial, sans-serif;
+  text-shadow: 0 1px 2px #000;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(255, 80, 0, 0.55), inset 0 1px 2px rgba(255, 255, 255, 0.5);
   transition: transform 0.1s ease, filter 0.1s ease;
-  animation: m8-ready-btn-pulse 1.6s infinite ease-in-out;
 }
-@keyframes m8-ready-btn-pulse {
-  0%, 100% { transform: scale(1); filter: brightness(1); }
-  50% { transform: scale(1.04); filter: brightness(1.15); box-shadow: 0 8px 24px rgba(255, 100, 0, 0.75); }
+.m8-bangbang-mode-pill.is-active {
+  border-color: #fff29a;
+  background: linear-gradient(180deg, #ffb228, #d65500);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(255, 166, 0, 0.55);
 }
-.m8-zing-ready-confirm-btn:hover:not(:disabled) {
-  transform: scale(1.06);
-  filter: brightness(1.18);
+.m8-bangbang-find-title {
+  font: 900 17px "Trebuchet MS", Tahoma, Arial, sans-serif !important;
+  color: #ffec70 !important;
+  text-shadow: 0 2px 3px #00243d !important;
+  letter-spacing: 1px;
 }
-.m8-zing-ready-confirm-btn.is-confirmed {
-  background: linear-gradient(180deg, #28a745, #146c2b);
-  border-color: #85e89d;
-  color: #e6ffed;
-  box-shadow: 0 4px 14px rgba(40, 167, 69, 0.5);
-  cursor: default;
-  animation: none;
+.m811-create-form.m81337-create-form {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-right: 4px;
+}
+.m811-create-form.m81337-create-form .m8-field {
+  margin: 4px 0 !important;
+  font-size: 12px;
+}
+.m811-create-form .m81337-create-pair .m8-field > input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+  padding: 5px 8px;
+}
+.m8-bangbang-find-label {
+  font: 900 12px Tahoma, Arial, sans-serif !important;
+  color: #96ecff !important;
+  text-shadow: 0 1px 2px #001c30 !important;
 }

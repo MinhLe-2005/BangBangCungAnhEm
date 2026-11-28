@@ -1,86 +1,146 @@
-/* Local ranked matches: server-owned rating, season, history and map selection,
- * styled with authentic BangBang ZingMe League artwork. */
+/* Authentic BangBang Flash Ranked (Ladder / X.Hạng) System - M8.13 */
 import {element,actionButton} from './m8_ui_helpers.js';
 import {battleMapName} from './m810_modes.js';
 import {rankQueueSeconds} from './m81337_rooms_ui.js';
 
-const RANK_BG_ART = '/rez/zh_CN/gui_summer/controls/gameroom/ead5c04b7fdaa8467014fcc1674c5f57.png';
-const LEAGUE_PAIR_BG = '/rez/zh_CN/gui_summer/controls/gameroom/dc4243300b005d62fe31d287cf9334d6.png';
+const MEDALS = {
+  1: '/rez/zh_CN/gui_summer/controls/ladder/13cd0c6983a51bb6acebd21bfed0921a.png', // Đồng
+  2: '/rez/zh_CN/gui_summer/controls/ladder/19e40486b954f812176148a878ca77c2.png', // Bạc
+  3: '/rez/zh_CN/gui_summer/controls/ladder/446b6b9313560b0e39b88842154dbf79.png', // Vàng
+  4: '/rez/zh_CN/gui_summer/controls/ladder/66235e7fa73adb501cc2c787c1931c5c.png', // Bạch Kim
+  5: '/rez/zh_CN/gui_summer/controls/ladder/bf63016309c7d2637595c17d9ab2373f.png', // Kim Cương
+  6: '/rez/zh_CN/gui_summer/controls/ladder/e41645822e72130896e19e0e3f5b0099.png', // Chỉ Huy
+};
 
 export function buildRankedPanel(ui,{button,art}){
   const root=element('section',null,'m813-rank-panel');root.dataset.testid='rank-panel';
   const generation=ui.client.generation,account=ui.state.accountId;
   const current=()=>root.isConnected&&generation===ui.client.generation&&account===ui.state.accountId;
 
-  const bgArt=element('img',null,'m8-art m813-rank-bg-art');
-  bgArt.alt='';bgArt.src=RANK_BG_ART;
-  bgArt.addEventListener('error',()=>{bgArt.hidden=true;},{once:true});
+  const season=element('p','Đang đọc mùa giải…','m813-season');
 
-  const title=element('h2','ĐẤU XẾP HẠNG · ZING LEAGUE'),season=element('p','Đang đọc mùa giải…','m813-season');
-  const card=element('div',null,'m813-rank-card'),badge=element('div',null,'m813-rank-badge'),summary=element('div',null,'m813-rank-summary');
-  const pairBg=element('img',null,'m8-art m813-rank-pair-bg');pairBg.alt='';pairBg.src=LEAGUE_PAIR_BG;
-  pairBg.addEventListener('error',()=>{pairBg.hidden=true;},{once:true});
-  badge.append(pairBg);
-  const badgeHost=element('div',null,'m813-rank-badge-host');badge.append(badgeHost);
+  // Left Banner Card (Gold framed banner)
+  const card=element('div',null,'m813-rank-card');
+  const badge=element('div',null,'m813-rank-badge');
+  const badgeImg=element('img',null,'m813-rank-badge-img');
+  badgeImg.src=MEDALS[1];
+  badgeImg.alt='Huy chương rank';
+  badge.append(badgeImg);
 
-  const rankName=element('h3','Chưa xếp hạng'),rating=element('p','100 điểm'),record=element('p',''),progress=element('progress');
-  progress.max=50;progress.setAttribute('aria-label','Tiến độ hạng');summary.append(rankName,rating,progress,record);card.append(badge,summary);
-  const description=element('p','Ghép người chơi xứng tầm · Tự động cân bằng 5v5 · Bản đồ PK ngẫu nhiên','m813-rank-description');
-  const rule=element('p','Thắng +20 điểm · Thua −10 điểm (Đồng: không trừ) · Hòa 0 · Khởi điểm 100 điểm.','m813-rank-rule');
-  const rules2=element('p','Ghép người thật ưu tiên trong 5 giây; tự bổ sung đội hình chuẩn bậc rank. Mỗi mùa kéo dài 14 ngày.','m813-rank-rule');
-  const actions=element('div',null,'m813-rank-actions'),history=element('div',null,'m813-rank-history');history.hidden=true;
-  const ranking=actionButton('Bảng xếp hạng',async()=>{
+  const summary=element('div',null,'m813-rank-summary');
+  const charName=element('h3',ui.state.meta?.character?.name||'Chiến binh','m813-rank-char-name');
+  const tierName=element('p','Đồng I','m813-rank-tier-name');
+  summary.append(charName,tierName);
+
+  const viewBoardBtn=element('button',null,'m813-rank-open-leaderboard-btn');
+  viewBoardBtn.title='Xem Bảng Xếp Hạng';
+  viewBoardBtn.setAttribute('aria-label','Xem Bảng Xếp Hạng');
+  viewBoardBtn.onclick=async()=>{
     await ui.navigate('leaderboard');
-    if(ui.controller?.section==='leaderboard'){ui.controller.rankKind='ranked';ui.controller.rankPage=0;ui.controller.loadSection();}
-  },{testId:'rank-open-leaderboard'});
-  const historyButton=actionButton('Lịch sử 20 trận',()=>{history.hidden=!history.hidden;card.hidden=!history.hidden;description.hidden=!history.hidden;rule.hidden=!history.hidden;rules2.hidden=!history.hidden;historyButton.textContent=history.hidden?'Lịch sử 20 trận':'Thông tin mùa';}, {testId:'rank-history-toggle'});
-  const refresh=actionButton('Làm mới',()=>load(),{testId:'rank-status-refresh'});actions.append(ranking,historyButton,refresh);
-  root.append(bgArt,title,season,card,description,rule,rules2,actions,history);
-  const join=button(ui,'button_red_m','Tìm trận rank',()=>ui.run(()=>ui.state.multiplayer?.queue.active?ui.client.cancelRanked():ui.client.startRanked()),546,442,{testId:'rank-play'});
-  const joinCaption=element('span','Tìm trận rank','m81337-rank-caption');join.append(joinCaption);
-  const hint=element('p','','m813-rank-join-hint m81337-rank-hint');hint.hidden=true;
-  ui.content.append(root,art(ui,'quickplay_bk_4',534,429),join,hint);
+    if(ui.controller?.section==='leaderboard'){
+      ui.controller.rankKind='ranked';
+      ui.controller.rankPage=0;
+      delete ui.controller.cache?.leaderboard;
+      ui.controller.loadSection();
+    }
+  };
+
+  card.append(badge,summary,viewBoardBtn);
+
+  // Right Top Section (Grand medal + top notice)
+  const topRight=element('div',null,'m813-rank-top-right');
+  const helpBtn=element('button','? GIỚI THIỆU','m813-rank-help-btn');
+  helpBtn.onclick=()=>{
+    ui.confirm?.('Giới thiệu Đấu Xếp Hạng',
+      'Đấu Xếp Hạng 5v5 mùa giải 14 ngày.\nThắng +20 điểm, Bạc trở lên thua -10 điểm, Đồng thua không trừ điểm.\nTop 10 người chơi Kim Cương sẽ được phong Tổng Chỉ Huy!',
+      null,{cancel:false});
+  };
+
+  const grandMedal=element('img',null,'m813-rank-grand-medal');
+  grandMedal.src=MEDALS[6];
+  grandMedal.alt='Tổng Chỉ Huy';
+
+  const notice=element('p','TOP 10 NGƯỜI CHƠI QUA HUY CHƯƠNG KIM CƯƠNG ĐƯỢC LÊN TỔNG CHỈ HUY','m813-rank-top-notice');
+  topRight.append(helpBtn,grandMedal,notice);
+
+  // Middle Progress Area
+  const progressArea=element('div',null,'m813-rank-progress-area');
+  const pointsLabel=element('span','Điểm Chiến Đấu: 0/100','m813-rank-points-label');
+  const barWrap=element('div',null,'m813-rank-bar-wrap');
+  const barFill=element('div',null,'m813-rank-bar-fill');
+  barWrap.append(barFill);
+
+  const rewardBtn=element('button',null,'m813-rank-reward-btn');
+  rewardBtn.title='Xem Phần Thưởng';
+  rewardBtn.onclick=()=>{
+    ui.confirm?.('Phần Thưởng Mùa Giải',
+      'Phần thưởng tổng kết mùa (14 ngày):\n- Top 1-10: Huy hiệu Thách Đấu Tối Cao + 5.000 Xu Khóa\n- Kim Cương: Rương Tank Tự Chọn + 2.000 Xu Khóa\n- Bạch Kim / Vàng / Bạc / Đồng: Rương ngọc cấp cao & Xu Khóa theo bậc.',
+      null,{cancel:false});
+  };
+
+  progressArea.append(pointsLabel,barWrap,rewardBtn);
+
+  // History panel (overlay)
+  const history=element('div',null,'m813-rank-history');history.hidden=true;
+
+  root.append(season,card,topRight,progressArea,history);
+
+  // Authentic "GIA NHẬP NHANH" Button in bottom-right
+  const join=element('button',null,'m813-rank-quick-join-btn');
+  join.type='button';join.dataset.testid='rank-play';join.title='Gia nhập nhanh Đấu Xếp Hạng';
+  join.onclick=()=>ui.run(()=>ui.state.multiplayer?.queue.active?ui.client.cancelRanked():ui.client.startRanked());
+
+  ui.content.append(root,join);
+
   let data=null,receivedAt=0,loading=false,stale=false;
+
   function render(){
     if(!data||data.error)return;
-    rankName.textContent=data.challenger?'Thách Đấu Tối Cao':data.section.name;
-    rating.textContent=`${data.rating.toLocaleString('vi-VN')} điểm · Hạng ${data.rank||'chưa xếp'}`;
-    record.textContent=`${data.played} trận: ${data.wins} thắng · ${data.losses} thua · ${data.draws} hòa`;
-    progress.hidden=data.section.type===6;progress.value=data.rating-data.section.threshold;
-    badgeHost.replaceChildren();const icon=ui.assets.get(ui.assets.flowPresentation?.sectionIcons?.[String(data.section.type)]);
-    if(icon){const emblem=ui.assets.menuArt(icon,rankName.textContent,'m813-rank-emblem',{animate:false});badgeHost.append(emblem);}
+    const name=ui.state.meta?.character?.name||data.char_name||'Chiến binh';
+    charName.textContent=name;
+    const isChallenger=data.challenger;
+    tierName.textContent=isChallenger?'Thách Đấu':(data.section?.name||'Đồng I');
+    const medalType=isChallenger?6:(data.section?.type||1);
+    badgeImg.src=MEDALS[medalType]||MEDALS[1];
+
+    // Points progress (0 to 100)
+    const pointsInTier=Math.max(0,Math.min(100,(data.rating||100)%100));
+    pointsLabel.textContent=`Điểm Chiến Đấu: ${pointsInTier}/100`;
+    barFill.style.width=`${Math.max(5,pointsInTier)}%`;
+
     history.replaceChildren();
-    if(!data.history.length)history.append(element('p','Chưa có trận hoàn tất trong mùa này.','m813-history-empty'));
-    for(const row of data.history){
+    if(!data.history?.length)history.append(element('p','Chưa có trận hoàn tất trong mùa này.','m813-history-empty'));
+    for(const row of data.history||[]){
       const line=element('article',null,'m813-history-row');line.dataset.matchUuid=row.match_uuid;
       const outcome={win:'Thắng',loss:'Thua',draw:'Hòa'}[row.outcome]||row.outcome;
       const when=new Date(row.ended_at*1000).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour12:false});
       const text=`${outcome}${row.forfeit?' (rời trận)':''} · ${row.ranked?'Rank':'So tài'} · ${battleMapName(row.map_id)}`;
       const points=row.ranked?(row.expired_season?'Mùa đã lưu trữ hết hạn':`${row.delta>=0?'+':''}${row.delta} điểm`):'';
       line.append(element('strong',text),element('span',`${when}${points?' · '+points:''}`));
-      const self=row.roster.find(p=>p.account_id===account);if(self)line.title=`K/D/A: ${self.kills}/${self.deaths}/${self.assists}`;
       history.append(line);
     }
   }
+
   async function load(){
-    if(loading)return;loading=true;refresh.disabled=true;
+    if(loading)return;loading=true;
     try{
-      const next=await ui.client.publicQuery('crankstatus.php',{char:ui.state.meta.character.charUuid||String(account)});
+      const next=await ui.client.publicQuery('crankstatus.php',{char:ui.state.meta.character?.charUuid||String(account)});
       if(!current())return;data=next;receivedAt=Date.now();stale=false;
       if(data.error)throw new Error(data.error);render();tick();
-    }catch(error){if(current())season.textContent=error.message;}finally{loading=false;if(current())refresh.disabled=false;}
+    }catch(error){if(current())season.textContent=error.message;}finally{loading=false;}
   }
+
   function tick(){
     join.disabled=ui.state.phase!=='ready'||ui.state.play.phase!=='lobby'||!!ui.state.play.busy;
     const queue=ui.state.multiplayer?.queue;
-    joinCaption.textContent=queue?.active?'Hủy tìm trận':'Tìm trận rank';
-    join.setAttribute('aria-label',joinCaption.textContent);join.title=joinCaption.textContent;
-    hint.textContent='';
+    join.title=queue?.active?'Hủy tìm trận rank':'Gia nhập nhanh Đấu Xếp Hạng';
     if(!current()||!data?.season)return;
     const now=data.server_time+(Date.now()-receivedAt)/1000,seconds=Math.max(0,Math.ceil(data.season.ends_at-now));
     const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);
     season.textContent=`Mùa ${data.season.id} · Còn ${days} ngày ${hours} giờ ${minutes} phút`;
     if(!seconds&&!stale){stale=true;load();}
   }
-  queueMicrotask(load);return {root,tick,load};
+
+  queueMicrotask(load);
+  return {root,tick,load,toggleHistory:()=>{history.hidden=!history.hidden;}};
 }

@@ -70,7 +70,7 @@ export class M81337Connection extends M81332Connection{
   async createRoom(options){this.requireNoRankQueue();await this.ensureRoomSupport();return super.createRoom(options);}
   async quickJoinRoom(){this.requireNoRankQueue();await this.ensureRoomSupport();return super.quickJoinRoom();}
   async joinRoom(roomId){this.requireNoRankQueue();await this.ensureRoomSupport();return super.joinRoom(roomId);}
-  async joinRoomCode(code,camp){this.requireNoRankQueue();await this.ensureRoomSupport();return this.roomCommand('join',{code,...(camp==null?{}:{camp})});}
+  async joinRoomCode(code,camp,password=''){this.requireNoRankQueue();await this.ensureRoomSupport();return this.roomCommand('join',{code,...(camp==null?{}:{camp}),...(password?{password:String(password)}:{})});}
   setReady(ready){return isManagedWaitingRoom(this.state.multiplayer,this.state.play)?this.roomCommand('ready',{ready:!!ready}):super.setReady(ready);}
   async leaveRoom(){
     if(!isManagedWaitingRoom(this.state.multiplayer,this.state.play))return super.leaveRoom();

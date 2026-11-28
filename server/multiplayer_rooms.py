@@ -24,14 +24,14 @@ MAX_REQUEST_BYTES = 4096
 MAX_REPLY_BYTES = 60000
 MAX_PEER_EVENTS = 128
 INVITE_SECONDS = 60
-RANK_SOLO_SECONDS = 5
+RANK_SOLO_SECONDS = 3
 RECONNECT_SECONDS = 120
 POLICIES = ('legacy', 'elite_v1')
 _IDENTIFIER = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 _CODE = re.compile(r'^[0-9]{6}$')
 _FIELDS = {
     'status': set(), 'subscribe': set(), 'online': set(), 'create': set(),
-    'join': {'code', 'camp'}, 'leave': set(), 'ready': {'ready'},
+    'join': {'code', 'camp', 'password'}, 'leave': set(), 'ready': {'ready'},
     'team': {'camp', 'account_id', 'revision'},
     'kick': {'slot', 'expected_account_id', 'revision'},
     'remove_bot': {'slot', 'expected_account_id', 'revision'},
@@ -86,6 +86,8 @@ def validate_request(value):
         raise ValueError('Invalid room revision')
     if action == 'join' and (not isinstance(value.get('code'), str) or not _CODE.fullmatch(value['code'])):
         raise ValueError('Room code must contain six digits')
+    if action == 'join' and 'password' in value and (not isinstance(value['password'], str) or len(value['password']) > 32):
+        raise ValueError('Invalid room password')
     if action == 'ready' and type(value.get('ready')) is not bool:
         raise ValueError('Readiness must be boolean')
     if action in ('team', 'add_bot', 'bot_policy') and 'camp' not in value:
@@ -435,7 +437,7 @@ class RoomHub:
             self._changed(room, 'created', profile_id)
             return self._public_room(room)
 
-    def join(self, profile_id, generation, code, camp=None):
+    def join(self, profile_id, generation, code, camp=None, password=''):
         with self._guard:
             peer = self._peer(profile_id, generation)
             _need(self._available(peer), 'player_busy', 'Bạn đang ở trong phòng, trận hoặc hàng chờ.')
@@ -443,6 +445,9 @@ class RoomHub:
             room = self._rooms.get(int(code))
             _need(room is not None, 'room_missing', 'Không tìm thấy phòng này.')
             self._waiting(room, casual=False)
+            room_pass = room['config'].get('password')
+            if room_pass:
+                _need(str(password or '') == str(room_pass), 'wrong_password', 'Mật mã phòng không đúng.')
             slot = self._join_slot(room, camp)
             room['seats'][slot] = self._human(peer, slot)
             self._membership[profile_id] = room['room_id']
@@ -529,7 +534,7 @@ class RoomHub:
 
     def _room_action(self, profile, request, *, bot=None):
         room = self._room_for(profile)
-        self._waiting(room, casual=request['action'] not in ('leave',))
+        self._waiting(room, casual=request['action'] not in ('leave', 'ready'))
         action = request['action']
         if action == 'leave':
             self._leave_waiting(profile, room)
@@ -695,7 +700,7 @@ class RoomHub:
             room['owner_id'] = peers[0]['profile_id']
             for index, peer in enumerate(peers):
                 slot = 0 if index == 0 else 5
-                room['seats'][slot] = self._human(peer, slot, True)
+                room['seats'][slot] = self._human(peer, slot, False)
             self._fill_bots(room, bots)
             self._rooms[room['room_id']] = room
             for peer in peers:
@@ -1009,7 +1014,7 @@ class RoomHub:
                 elif action == 'create':
                     self.create(profile_id, generation, config, bots or ())
                 elif action == 'join':
-                    self.join(profile_id, generation, request['code'], request.get('camp'))
+                    self.join(profile_id, generation, request['code'], request.get('camp'), request.get('password', ''))
                 elif action in ('leave', 'ready', 'team', 'kick', 'remove_bot', 'add_bot', 'bot_policy'):
                     self._room_action(profile_id, request, bot=bot)
                 elif action == 'invite':

@@ -186,8 +186,9 @@ export class M8UI {
     if(!this.loaded)return;
     if(this.state?.play.phase==='room'&&this.pveRoomController?.interactionLocked
         &&screen!=='room'&&this.state?.phase==='ready')return;
+    const rankedConfirmWaiting=this.state?.play.phase==='room'&&this.state?.multiplayer?.room?.ranked&&this.state?.multiplayer?.room?.phase==='waiting';
     if(screen==='lobby'&&outsideModalScreen(this.screen)&&['hall','pve'].includes(this.underlayScreen)&&this.state?.play.phase==='lobby')screen=this.underlayScreen;
-    if(screen==='lobby'&&this.state?.play.phase==='room')screen='room';
+    if(screen==='lobby'&&this.state?.play.phase==='room'&&!rankedConfirmWaiting)screen='room';
     if(this.state?.phase==='ready'&&['room','selecting','loading','scene'].includes(this.state.play.phase)
       &&!['room','selecting','loading'].includes(screen)) {
       if(this.state.play.phase==='room'&&['garage','crystals','inventory','shop','profile','military','leaderboard','guild','companions','pve','mailbox'].includes(screen)) {}
@@ -258,7 +259,7 @@ export class M8UI {
           onClose:()=>this.navigate('lobby'),onInventory:()=>this.navigate('inventory')});
       } else if(['inventory','shop','profile','military','leaderboard','guild'].includes(screen)) {
         const {M8AccountUI}=await import('./m8_account_ui.js');if(this.screenToken!==token)return;
-        const accountReturn=previousScreen==='worldboss'?'worldboss':'lobby';
+        const accountReturn=['worldboss','hall'].includes(previousScreen)?previousScreen:'lobby';
         this.controller=new M8AccountUI({host:this.content,client:this.client,catalog:this.assets.account,
           assets:this.assets,run:this.run,section:screen,onClose:()=>this.navigate(accountReturn),onSection:section=>{this.screen=section;this.menuAudio.setScreen(section,this.state?.play?.phase);this.host.dataset.screen=section;this.resize();this.updateChrome(section);}});
       }
@@ -292,9 +293,10 @@ export class M8UI {
     this.host.hidden=inBattle;this.assets.setEnabled(!inBattle);this.menuAudio.setActive(!inBattle);
     document.body.dataset.m8Battle=inBattle?'true':'false';
     if(state.phase==='ready') {
-      if(['room','selecting','loading'].includes(phase)&&phase!==previous?.play.phase)this.navigate(phase);
-      else if(['login','boot'].includes(this.screen))this.navigate(phase==='lobby'?'lobby':phase);
-      else if(phase==='lobby'&&previous?.play.phase!=='lobby')this.navigate(isWorldBossScene(previous?.play.scene)?'worldboss':'lobby');
+      const rankedConfirmWaiting=phase==='room'&&state.multiplayer?.room?.ranked&&state.multiplayer?.room?.phase==='waiting';
+      if(['room','selecting','loading'].includes(phase)&&phase!==previous?.play.phase&&!rankedConfirmWaiting)this.navigate(phase);
+      else if(['login','boot'].includes(this.screen))this.navigate(rankedConfirmWaiting?'hall':(phase==='lobby'?'lobby':phase));
+      else if(phase==='lobby'&&previous?.play.phase!=='lobby')this.navigate(isWorldBossScene(previous?.play.scene)?'worldboss':previous?.play.phase==='room'&&previous?.multiplayer?.room?.ranked?'hall':'lobby');
     } else if(['idle','error','disconnected'].includes(state.phase)&&!state.stages.web)this.navigate('login');
     const clock=this.client.lastClock,nativeSeconds=clock?clock.packet.serverTimeSeconds+Math.max(0,performance.now()-clock.receivedAt)/1000:null;
     this.characterChrome.update(state.meta.character,nativeSeconds);
@@ -426,14 +428,36 @@ export class M8UI {
   buildHall() {return buildNativeHall(this);}
   showCreateRoom() {
     if(this.createShade||this.state?.play.busy||this.state?.multiplayer?.queue.active)return;
+    const isRankedHall=this.hallKind==='ranked';
     const shade=place(element('div',null,'m81-create-shade'),0,0,1018,618);this.createShade=shade;
     for(const child of this.content.children)child.inert=true;
     const close=()=>{if(this.state?.play.busy)return;shade.remove();this.createShade=null;for(const child of this.content.children)child.inert=false;this.createButton.focus();};
-    const panel=createNativePanel({assets:{...this.assets.ui.assets,...this.assets.panels.assets},width:472,height:538,kind:'box1',state:'CONFIRM',
-      close:{asset:'public.close',x:418,y:15,label:'Đóng'},onClose:close});
-    place(panel.root,273,40,472,538);shade.append(panel.root);shade.setAttribute('role','dialog');shade.setAttribute('aria-modal','true');shade.setAttribute('aria-label','Tạo đội');
-    const title=this.assets.get('hall.title_createroom_t');panel.content.append(place(assetImage(title,''),(472-title.width)/2,19));
+    const panel=createNativePanel({assets:{...this.assets.ui.assets,...this.assets.panels.assets},width:516,height:552,kind:'box1',state:'CONFIRM',
+      close:{asset:'public.close',x:462,y:15,label:'Đóng'},onClose:close});
+    place(panel.root,251,33,516,552);shade.append(panel.root);shade.setAttribute('role','dialog');shade.setAttribute('aria-modal','true');shade.setAttribute('aria-label','Tạo đội');
+    const title=this.assets.get('hall.title_createroom_t');panel.content.append(place(assetImage(title,''),(516-title.width)/2,18));
     const setup=this.state.play.setup;
+    const defaultName=`Room của ${this.state.meta?.character?.name||'Chiến Binh'}`;
+    this.roomNameInput=textInput(defaultName,{maxLength:32,placeholder:'Nhập tên phòng'});
+    this.roomNameInput.dataset.testid='m8-create-room-name';
+    this.roomPassCheck=element('input',null,'m8-bangbang-pass-check');this.roomPassCheck.type='checkbox';
+    this.roomPassInput=textInput('',{maxLength:6,placeholder:'Mật mã (số)',type:'password'});
+    this.roomPassInput.inputMode='numeric';this.roomPassInput.disabled=true;
+    this.roomPassCheck.addEventListener('change',()=>{
+      this.roomPassInput.disabled=!this.roomPassCheck.checked;
+      if(this.roomPassCheck.checked)this.roomPassInput.focus();else this.roomPassInput.value='';
+    });
+    const passRow=element('div',null,'m8-bangbang-pass-row');
+    const passLabel=element('label',null,'m8-bangbang-pass-toggle');
+    passLabel.append(this.roomPassCheck,element('span','Cần mật mã'));
+    passRow.append(passLabel,this.roomPassInput);
+
+    let playMode=isRankedHall?'random':'free';
+    const modeRow=element('div',null,'m8-bangbang-mode-row');
+    const btnRandom=actionButton('NGẪU NHIÊN',()=>{playMode='random';syncPlayMode();},{className:'m8-bangbang-mode-pill'});
+    const btnFree=actionButton('ĐẤU TỰ DO',()=>{playMode='free';syncPlayMode();},{className:'m8-bangbang-mode-pill'});
+    if(isRankedHall)modeRow.append(btnRandom); else modeRow.append(btnRandom,btnFree);
+
     this.pkMapSelect=selectInput(PK_MAPS.map(map=>({value:map.mode,label:`${map.group} · ${map.name}`})),isPKMode(setup?.mode)?setup.mode:'pk_robo');
     this.pkMapSelect.dataset.testid='m89-pk-map';
     this.allies=selectInput(Array.from({length:5},(_,i)=>({value:i,label:String(i)})),setup?.allies?.length??4);
@@ -450,10 +474,19 @@ export class M8UI {
     this.botAI.dataset.testid='m81324-bot-ai';
     this.botAIEnemies.dataset.testid='m81337-bot-ai-enemies';
     this.botGuild.dataset.testid='m811-bot-guild';this.botCrystals.dataset.testid='m811-bot-crystals';
-    const form=place(element('div',null,'m81-create-form m811-create-form m81337-create-form'),40,64,392,402);
+    const form=place(element('div',null,'m81-create-form m811-create-form m81337-create-form'),32,62,452,424);
     const modeNote=note('');modeNote.setAttribute('role','status');
     const normalBots={allies:this.allies.value,enemies:this.enemies.value,level:this.botLevel.value};
     let training=false;
+    const syncPlayMode=()=>{
+      btnRandom.classList.toggle('is-active',playMode==='random');
+      btnFree.classList.toggle('is-active',playMode==='free');
+      if(playMode==='random'){
+        const candidates=PK_MAPS.filter(m=>m.mode!=='test_desert');
+        if(candidates.length)this.pkMapSelect.value=candidates[Math.floor(Math.random()*candidates.length)].mode;
+        this.pkMapSelect.dispatchEvent(new Event('change'));
+      }
+    };
     const syncMode=()=>{
       const next=this.pkMapSelect.value==='test_desert';
       if(next&&!training){normalBots.allies=this.allies.value;normalBots.enemies=this.enemies.value;normalBots.level=this.botLevel.value;}
@@ -461,29 +494,34 @@ export class M8UI {
       else if(training){this.allies.value=normalBots.allies;this.enemies.value=normalBots.enemies;this.botLevel.value=normalBots.level;}
       training=next;
       for(const select of [this.allies,this.enemies,this.botLevel,this.botAI,this.botAIEnemies])select.disabled=training;
-      setText(modeNote,training?'5 tank Lv6 đứng yên, hồi sinh sau 5 giây. Không giới hạn giờ. Quân hàm, Guild và ngọc chọn riêng.'
-        :'Chọn bot riêng cho mỗi phe. Để 0 bot cả hai bên nếu chơi toàn người; mời bạn hoặc nhập mã phòng sau khi tạo.');
+      setText(modeNote,isRankedHall?'Tạo phòng đội Rank 5v5. Mời bạn bè hoặc dùng Tìm đội để ghép tổ đội.'
+        :training?'5 tank Lv6 đứng yên, hồi sinh sau 5 giây. Không giới hạn giờ. Quân hàm, Guild và ngọc chọn riêng.'
+        :'Chọn bot riêng cho mỗi phe. Để 0 bot cả hai bên nếu chơi toàn người; mời bạn hoặc nhập mã phòng.');
     };
-    this.pkMapSelect.addEventListener('change',syncMode);syncMode();
+    this.pkMapSelect.addEventListener('change',syncMode);syncPlayMode();syncMode();
+    const topPair=element('div',null,'m81337-create-pair');
+    topPair.append(field('TÊN ROOM',this.roomNameInput),field('MẬT MÃ',passRow));
     const counts=element('div',null,'m81337-create-pair'),policies=element('div',null,'m81337-create-pair');
     counts.append(field('Số bot cùng đội',this.allies),field('Số bot đối thủ',this.enemies));
     policies.append(field('Loại bot cùng đội',this.botAI),field('Loại bot đối thủ',this.botAIEnemies));
     const levels=element('div',null,'m81337-create-pair'),equipment=element('div',null,'m81337-create-pair');
     levels.append(field('Cấp tank của bot',this.botLevel),field('Quân hàm của bot',this.botMilitary));
     equipment.append(field('Guild: 1 chủ động, 4 bị động',this.botGuild),field('Ngọc đề cử của bot',this.botCrystals));
-    form.append(field('Chế độ và bản đồ',this.pkMapSelect),counts,policies,levels,equipment,modeNote);
-    this.createConfirm=this.imageButton('flow.button_window_green','Tạo phòng',()=>this.run(async()=>{
+    form.append(topPair,field('CHỌN CHẾ ĐỘ',modeRow),field('Chế độ và bản đồ',this.pkMapSelect),counts,policies,levels,equipment,modeNote);
+    this.createConfirm=this.imageButton('flow.button_window_green','Tạo Room',()=>this.run(async()=>{
       const generation=this.client.generation,accountId=this.state.accountId,token=this.screenToken;
       const saved=await this.client.saveBotSetup({mode:this.pkMapSelect.value,allies:Array(Number(this.allies.value)).fill(Number(this.botLevel.value)),
         enemies:Array(Number(this.enemies.value)).fill(Number(this.botLevel.value)),quanvu_execute_hint:!!this.state.play.setup?.quanvu_execute_hint,
         bot_guild:this.botGuild.value==='1',bot_crystals:this.botCrystals.value==='1',bot_military:this.botMilitary.value==='1',bot_ai:training?'legacy':this.botAI.value,
         bot_ai_allies:training?'legacy':this.botAI.value,bot_ai_enemies:training?'legacy':this.botAIEnemies.value});
       if(saved===null||generation!==this.client.generation||accountId!==this.state.accountId||token!==this.screenToken||this.createShade!==shade||this.state.phase!=='ready'||this.state.play.phase!=='lobby')return;
-      await this.client.createRoom(this.hallKind === 'ranked' ? 9 : 1);
-    }),163,480,{width:146,height:42,className:'m8-zing-create-confirm',testId:'m8-create-room'});
+      const roomName=this.roomNameInput.value.trim()||defaultName;
+      const password=this.roomPassCheck.checked?this.roomPassInput.value.replace(/\D/g,''):'';
+      await this.client.createRoom({roomType:isRankedHall?9:1,name:roomName,password});
+    }),185,495,{width:146,height:42,className:'m8-zing-create-confirm',testId:'m8-create-room'});
     this.createConfirm.append(zingImg(ZING_UI_REZ.wordCreateRoom,'m8-zing-create-word'));
     panel.content.append(form,this.createConfirm);
-    shade.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();close();}});this.content.append(shade);this.pkMapSelect.focus();
+    shade.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();close();}});this.content.append(shade);this.roomNameInput.focus();
   }
   updateHall() {return updateNativeHall(this);}
   buildRoom() {

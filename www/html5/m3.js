@@ -275,8 +275,9 @@ export class M3Connection extends LobbyConnection {
   createRoom(options = {}) {
     const roomType = typeof options === 'number' ? options : (options?.roomType || 1);
     const name = typeof options === 'object' && options?.name ? options.name : (roomType === 9 ? 'Phòng Đấu Rank' : 'Phòng PK HTML5');
+    const password = typeof options === 'object' && options?.password ? (Number(options.password) || 0) : 0;
     return this.action('create', ['lobby'], gate => this.request(gate,
-      encodeCreateRoom({roomType, name}), p => p.type === 'roomEntered', 'xác nhận tạo phòng'));
+      encodeCreateRoom({roomType, name, password}), p => p.type === 'roomEntered', 'xác nhận tạo phòng'));
   }
 
   joinRoom(roomId) {

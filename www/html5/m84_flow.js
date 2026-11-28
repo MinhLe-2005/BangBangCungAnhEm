@@ -306,21 +306,27 @@ export function showFindRoom(ui){
   const shade=at(element('div',null,'m81-create-shade'),0,0,1018,618);ui.findShade=shade;
   for(const child of ui.content.children)child.inert=true;
   const close=()=>{if(ui.state.play.busy)return;shade.remove();ui.findShade=null;for(const child of ui.content.children)child.inert=false;ui.findButton.focus();};
-  const panel=createNativePanel({assets:{...ui.assets.ui.assets,...ui.assets.panels.assets},kind:'box1',state:'CONFIRM',width:358,height:258,
-    close:{asset:'public.close',x:319,y:15,label:'Đóng'},onClose:close});
-  shade.setAttribute('role','dialog');shade.setAttribute('aria-modal','true');shade.setAttribute('aria-label','Tìm đội');shade.append(at(panel.root,330,180,358,258));
-  const input=at(textInput('',{maxLength:6,placeholder:'Mã phòng 6 chữ số'}),74,82,210,35);input.inputMode='numeric';input.setAttribute('aria-label','Mã phòng');input.dataset.testid='m84-find-room-id';
-  panel.content.append(label('Nhập mã phòng',74,55,210,23,'m84-flow-centered'),input);
-  const status=label('Vào chỗ trống hoặc thay một bot. Mỗi phe tối đa 5 người.',34,125,290,60,'m84-find-status');status.setAttribute('role','status');panel.content.append(status);
-  const confirm=button(ui,'button_window_green','Tìm và gia nhập',()=>ui.run(async()=>{
-    const code=input.value.trim();if(!/^[0-9]{6}$/.test(code)){setText(status,'Nhập mã phòng gồm 6 chữ số.');return;}
+  const panel=createNativePanel({assets:{...ui.assets.ui.assets,...ui.assets.panels.assets},kind:'box1',state:'CONFIRM',width:374,height:278,
+    close:{asset:'public.close',x:334,y:15,label:'Đóng'},onClose:close});
+  shade.setAttribute('role','dialog');shade.setAttribute('aria-modal','true');shade.setAttribute('aria-label','Tìm đội');shade.append(at(panel.root,322,170,374,278));
+  panel.content.append(label('TÌM ĐỘI',122,16,130,24,'m84-flow-centered m8-bangbang-find-title'));
+  const input=at(textInput('',{maxLength:6,placeholder:'Mã phòng 6 chữ số'}),72,72,230,32);input.inputMode='numeric';input.setAttribute('aria-label','Nhập số room muốn vào');input.dataset.testid='m84-find-room-id';
+  const passInput=at(textInput('',{maxLength:12,placeholder:'Để trống nếu phòng không khóa',type:'password'}),72,134,230,32);passInput.inputMode='numeric';passInput.setAttribute('aria-label','Nhập mật mã nếu có');passInput.dataset.testid='m84-find-room-pass';
+  panel.content.append(
+    label('NHẬP SỐ ROOM MUỐN VÀO',52,49,270,22,'m84-flow-centered m8-bangbang-find-label'),input,
+    label('NHẬP MẬT MÃ (NẾU CÓ)',52,111,270,22,'m84-flow-centered m8-bangbang-find-label'),passInput
+  );
+  const status=label('',32,172,310,36,'m84-find-status');status.setAttribute('role','status');panel.content.append(status);
+  const confirm=button(ui,'button_window_green','OK',()=>ui.run(async()=>{
+    const code=input.value.trim();if(!/^[0-9]{6}$/.test(code)){setText(status,'Nhập mã số phòng gồm 6 chữ số.');return;}
+    const password=passInput.value.trim();
     confirm.disabled=true;
     try{
       if(ui.findShade!==shade||ui.screenToken!==token||ui.client.generation!==generation||ui.state.accountId!==accountId||ui.state.play.phase!=='lobby')return;
-      await ui.client.joinRoomCode(code);
+      await ui.client.joinRoomCode(code,null,password);
     }catch(error){if(ui.findShade===shade)setText(status,error.message);throw error;
     }finally{if(ui.findShade===shade)confirm.disabled=false;}
-  }),119,206,{icon:'title_confirm_green_t',testId:'m84-find-room-confirm'});
+  }),127,214,{icon:'title_confirm_green_t',testId:'m84-find-room-confirm'});
   panel.content.append(confirm);shade.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();close();}else if(event.key==='Enter'&&!confirm.disabled){event.preventDefault();confirm.click();}});
   ui.content.append(shade);input.focus();
 }
