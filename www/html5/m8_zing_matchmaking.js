@@ -33,21 +33,26 @@ function formatMMSS(totalSeconds) {
 }
 
 const DEFAULT_AVATARS = [
-  '/rez/zh_CN/icon/role/3001.png',
-  '/rez/zh_CN/icon/role/3002.png',
-  '/rez/zh_CN/icon/role/3003.png',
-  '/rez/zh_CN/icon/role/3004.png',
-  '/rez/zh_CN/icon/role/3005.png',
-  '/rez/zh_CN/icon/role/3006.png',
-  '/rez/zh_CN/icon/role/3007.png',
-  '/rez/zh_CN/icon/role/3008.png',
-  '/rez/zh_CN/icon/role/3009.png',
-  '/rez/zh_CN/icon/role/3010.png',
+  '/rez/zh_CN/char/header/04fdf4428e4e4eb3c623714d4f6dce01.png',
+  '/rez/zh_CN/char/header/0561b1f56a04d9a52e8d546d5c176c91.png',
+  '/rez/zh_CN/char/header/07e71841179819fc8c173675884373f0.png',
+  '/rez/zh_CN/char/header/0b4a09201d245cf42f148ebd2c041771.png',
+  '/rez/zh_CN/char/header/0be0a93f777f9661a251bc8a67c7dde5.png',
+  '/rez/zh_CN/char/header/0d1cc0389cbb09a4070237d1f2bfad48.png',
+  '/rez/zh_CN/char/header/1921631ea1b53ca74a992b76ef0fabd1.png',
+  '/rez/zh_CN/char/header/1b2cb98732f2d68aef2b75f689efb400.png',
+  '/rez/zh_CN/char/header/204e27f4fc95cc8b2762e28a060477ce.png',
+  '/rez/zh_CN/char/header/2738cc8b54416e3a7926d36a05a9682a.png',
 ];
 
 function resolveAvatarUrl(ui, avatarId, fallbackIndex) {
-  const url = avatarId && ui.assets?.chrome?.avatars?.[String(avatarId)];
-  return url || DEFAULT_AVATARS[fallbackIndex % DEFAULT_AVATARS.length];
+  const key = avatarId && ui.assets?.chrome?.avatars?.[String(avatarId)];
+  const resolved = (key && ui.assets?.ui?.assets?.[key]) || key;
+  if (typeof resolved === 'string' && (resolved.startsWith('/') || resolved.startsWith('http'))) {
+    return resolved;
+  }
+  return DEFAULT_AVATARS[fallbackIndex % DEFAULT_AVATARS.length]
+    || '/rez/zh_CN/char/header/2f0e66a129c57459d087431cc7302376.png';
 }
 
 export function createZingMatchmakingOverlay(ui) {

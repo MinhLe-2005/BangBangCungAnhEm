@@ -208,9 +208,10 @@ class MultiplayerGate:
                 self._freeze_build(staged)
                 if room['selection_remaining_ms'] > 0 and self.profile not in room['locked_ids']:
                     try:
-                        self.hub.select(self.profile, self.generation, public=self._public(staged), private=self._private(staged))
+                        self.hub.select(self.profile, self.generation, public=self._public(staged),
+                                        private=self._private(staged), allow_init=True)
                     except RoomError as exc:
-                        if exc.code not in ('selection_locked', 'not_in_room'):
+                        if exc.code not in ('selection_locked', 'not_in_room', 'not_your_turn'):
                             raise
                     else:
                         self.state.update(staged)
@@ -250,7 +251,7 @@ class MultiplayerGate:
             try:
                 self.hub.select(self.profile, self.generation, public=self._public(staged), private=self._private(staged))
             except RoomError as exc:
-                if exc.code not in ('selection_locked', 'not_in_room'):
+                if exc.code not in ('selection_locked', 'not_in_room', 'not_your_turn'):
                     raise
                 member = next((m for m in room['members'] if m['profile_id'] == self.profile), None)
                 if member:

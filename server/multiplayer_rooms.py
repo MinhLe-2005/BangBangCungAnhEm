@@ -26,6 +26,7 @@ MAX_PEER_EVENTS = 128
 INVITE_SECONDS = 60
 RANK_SOLO_SECONDS = 3
 RECONNECT_SECONDS = 120
+DRAFT_TURN_SECONDS = 28
 POLICIES = ('legacy', 'elite_v1')
 _IDENTIFIER = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 _CODE = re.compile(r'^[0-9]{6}$')
@@ -321,7 +322,8 @@ class RoomHub:
                       bot_ai_camps=policies, max_num=10, min_num=2, ob_num=0)
         return dict(room_id=code, code=str(code), owner_id=0, revision=1, phase='waiting',
                     ranked=is_ranked, auto_matched=bool(auto_matched), config=copied, seats=[None] * 10, locked=set(),
-                    selection_deadline=None, selection_id=None, start_claim=None, runtime_ids=None)
+                    selection_deadline=None, selection_id=None, start_claim=None, runtime_ids=None,
+                    draft_waves=[], draft_index=0, draft_deadline=None, draft_turn_seconds=DRAFT_TURN_SECONDS)
 
     def _fill_bots(self, room, bots):
         for record in bots:
@@ -514,7 +516,7 @@ class RoomHub:
                 return None
             if room['phase'] == 'selecting':
                 room.update(phase='waiting', selection_deadline=None, selection_id=None, start_claim=None,
-                            locked=set(), runtime_ids=None)
+                            locked=set(), runtime_ids=None, draft_waves=[], draft_index=0, draft_deadline=None)
                 self._broadcast(room, 'selection_cancelled', account_id=profile_id,
                                 reason=str(reason))
             self._leave(profile_id, room, str(reason))
@@ -739,6 +741,86 @@ class RoomHub:
                 self._changed(room, 'bot_policy')
             return self._public_room(room)
 
+    def _build_draft_waves(self, room):
+        camp1 = [s['account_id'] for s in room['seats'][:5] if s and s['kind'] == 'human']
+        camp2 = [s['account_id'] for s in room['seats'][5:] if s and s['kind'] == 'human']
+        if not camp1 or not camp2:
+            return []
+        waves = [dict(camp=1, accounts=[camp1.pop(0)], count=1)]
+        turn = 2
+        while camp1 or camp2:
+            if turn == 2 and camp2:
+                picks = [camp2.pop(0) for _ in range(min(2, len(camp2)))]
+                waves.append(dict(camp=2, accounts=picks, count=len(picks)))
+            elif turn == 1 and camp1:
+                picks = [camp1.pop(0) for _ in range(min(2, len(camp1)))]
+                waves.append(dict(camp=1, accounts=picks, count=len(picks)))
+            turn = 1 if turn == 2 else 2
+        return waves
+
+    def _active_wave(self, room):
+        waves = room.get('draft_waves') or []
+        index = room.get('draft_index', 0)
+        return waves[index] if 0 <= index < len(waves) else None
+
+    def _draft_summary(self, room):
+        waves = room.get('draft_waves') or []
+        if room['phase'] != 'selecting' or not waves:
+            return None
+        now = self._clock()
+        index = room.get('draft_index', 0)
+        wave = waves[index] if 0 <= index < len(waves) else None
+        locked = room['locked']
+        picked = sum(1 for acc in wave['accounts'] if acc in locked) if wave else 0
+        remaining_ms = (max(0, int((room['draft_deadline'] - now) * 1000))
+                        if wave and room.get('draft_deadline') is not None else 0)
+        return dict(
+            enabled=True,
+            wave_index=index,
+            total_waves=len(waves),
+            active_camp=wave['camp'] if wave else 0,
+            active_accounts=list(wave['accounts']) if wave else [],
+            picked_in_wave=picked,
+            total_in_wave=len(wave['accounts']) if wave else 0,
+            remaining_ms=remaining_ms,
+            turn_seconds=int(round(room.get('draft_turn_seconds', DRAFT_TURN_SECONDS))),
+            waves=[dict(camp=w['camp'], accounts=list(w['accounts']), count=w['count']) for w in waves],
+        )
+
+    def _advance_draft(self, room, now=None):
+        if room['phase'] != 'selecting' or room['start_claim'] or not room.get('draft_waves'):
+            return False
+        now = self._clock() if now is None else now
+        changed = False
+        waves = room['draft_waves']
+        seats_by_id = {s['account_id']: s for s in self._human_seats(room)}
+        while room['draft_index'] < len(waves):
+            wave = waves[room['draft_index']]
+            if all(acc in room['locked'] or acc not in seats_by_id for acc in wave['accounts']):
+                room['draft_index'] += 1
+                changed = True
+                if room['draft_index'] < len(waves):
+                    turn_sec = float(room.get('draft_turn_seconds', DRAFT_TURN_SECONDS))
+                    room['draft_deadline'] = now + turn_sec
+                    room['selection_deadline'] = room['draft_deadline'] + turn_sec * (len(waves) - room['draft_index'] - 1) + 1.0
+                else:
+                    room['draft_deadline'] = now
+                    room['selection_deadline'] = now
+                continue
+            if room.get('draft_deadline') is not None and now >= room['draft_deadline']:
+                for acc in wave['accounts']:
+                    if acc in seats_by_id and acc not in room['locked']:
+                        room['locked'].add(acc)
+                        seats_by_id[acc]['ready'] = True
+                        self._broadcast(room, 'selection_changed', account_id=acc, locked=True)
+                        changed = True
+                continue
+            break
+        if changed:
+            self._changed(room, 'draft_wave_advanced')
+            self._broadcast(room, 'draft_wave_changed')
+        return changed
+
     def begin_selection(self, profile_id, generation, seconds=60):
         with self._guard:
             self._peer(profile_id, generation)
@@ -751,22 +833,39 @@ class RoomHub:
             _need(all(s['connected'] and s['ready'] for s in humans), 'players_not_ready',
                   'Hãy chờ tất cả người chơi sẵn sàng.')
             _need(type(seconds) in (int, float) and 1 <= seconds <= 60, 'invalid_deadline', 'Thời gian chọn xe không hợp lệ.')
-            room.update(phase='selecting', selection_deadline=self._clock() + seconds,
+            now = self._clock()
+            waves = self._build_draft_waves(room)
+            if waves:
+                turn_sec = float(DRAFT_TURN_SECONDS) if seconds >= 60 else max(1.0, float(seconds) / len(waves))
+                total_sec = max(float(seconds), turn_sec * len(waves)) if seconds >= 60 else float(seconds)
+                draft_deadline = now + turn_sec
+            else:
+                turn_sec = float(DRAFT_TURN_SECONDS)
+                total_sec = float(seconds)
+                draft_deadline = None
+            room.update(phase='selecting', selection_deadline=now + total_sec,
                         selection_id=secrets.token_hex(12), start_claim=None,
-                        locked=set(), runtime_ids=self._runtime_ids(room))
+                        locked=set(), runtime_ids=self._runtime_ids(room),
+                        draft_waves=waves, draft_index=0, draft_deadline=draft_deadline,
+                        draft_turn_seconds=turn_sec)
             for seat in humans:
                 seat['ready'] = False
             self._changed(room, 'selection_started', profile_id)
             self._broadcast(room, 'selection_started')
             return self._public_room(room)
 
-    def select(self, profile_id, generation, *, public=None, private=None):
+    def select(self, profile_id, generation, *, public=None, private=None, allow_init=False):
         with self._guard:
             peer = self._peer(profile_id, generation)
             room = self._room_for(profile_id)
+            self._advance_draft(room)
             _need(room['phase'] == 'selecting' and not room['start_claim']
                   and profile_id not in room['locked'] and self._clock() < room['selection_deadline'],
                   'selection_locked', 'Lượt chọn xe đã được khóa.')
+            if room.get('draft_waves') and not allow_init:
+                wave = self._active_wave(room)
+                _need(wave is not None and profile_id in wave['accounts'],
+                      'not_your_turn', 'Chưa tới lượt chọn tank của bạn.')
             if public is not None:
                 peer['public'] = _merge_public(profile_id, peer['public'], public)
             if private is not None:
@@ -781,17 +880,26 @@ class RoomHub:
         with self._guard:
             self._peer(profile_id, generation)
             room = self._room_for(profile_id)
+            self._advance_draft(room)
             _need(room['phase'] == 'selecting' and not room['start_claim'], 'selection_locked', 'Phòng đã khóa chọn xe.')
+            if room.get('draft_waves'):
+                wave = self._active_wave(room)
+                _need(wave is not None and profile_id in wave['accounts'],
+                      'not_your_turn', 'Chưa tới lượt xuất chiến của bạn.')
             if profile_id not in room['locked']:
                 room['locked'].add(profile_id)
                 next(s for s in self._human_seats(room) if s['account_id'] == profile_id)['ready'] = True
                 self._changed(room, 'selection_locked', profile_id)
                 self._broadcast(room, 'selection_changed', account_id=profile_id, locked=True)
+                self._advance_draft(room)
             return self._public_room(room)
 
     def _selection_done(self, room):
-        return (room['phase'] == 'selecting' and (self._clock() >= room['selection_deadline']
-                or all(s['account_id'] in room['locked'] for s in self._human_seats(room))))
+        if room['phase'] != 'selecting':
+            return False
+        self._advance_draft(room)
+        return (self._clock() >= room['selection_deadline']
+                or all(s['account_id'] in room['locked'] for s in self._human_seats(room)))
 
     def selection_done(self, room_id):
         with self._guard:
@@ -844,7 +952,7 @@ class RoomHub:
             if room is None:
                 return None
             room.update(phase='waiting', selection_deadline=None, selection_id=None, start_claim=None,
-                        locked=set(), runtime_ids=None)
+                        locked=set(), runtime_ids=None, draft_waves=[], draft_index=0, draft_deadline=None)
             for seat in list(self._human_seats(room)):
                 if not seat['connected']:
                     self._leave(seat['account_id'], room, 'disconnected')
@@ -877,7 +985,8 @@ class RoomHub:
                     map_id=config['map_id'], mode=config['mode'], name=config['name'],
                     room_type=config['room_type'], bot_ai_camps=deepcopy(config['bot_ai_camps']),
                     seats=seats, human_count=sum(s['kind'] == 'human' for s in seats),
-                    bot_count=sum(s['kind'] == 'bot' for s in seats))
+                    bot_count=sum(s['kind'] == 'bot' for s in seats),
+                    draft=self._draft_summary(room))
 
     def _room_data(self, room):
         result = self._public_room(room)
@@ -939,6 +1048,8 @@ class RoomHub:
         for room in self._rooms.values():
             if room['phase'] not in ('selecting', 'battle'):
                 continue
+            if room['phase'] == 'selecting':
+                self._advance_draft(room, now)
             for seat in self._human_seats(room):
                 if (not seat['connected'] and seat['disconnected_at'] is not None
                         and not seat['grace_reported'] and now - seat['disconnected_at'] >= self.reconnect_grace):

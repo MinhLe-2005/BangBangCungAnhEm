@@ -1,6 +1,7 @@
 import {M81337Connection as M8Connection} from './m81337_connection.js';
 import {M8BattleAssets} from './m8_assets.js';
 import {M8UI} from './m8_ui.js';
+import {enhanceSelectionUI} from './m8_draft_ui.js';
 import {BattleView} from './battle_view.js';
 import {NATIVE_TANK_IDS} from './m6_control_contract.js';
 
@@ -238,6 +239,7 @@ battleView = new BattleView(client, battleAssets, run);
 client.prepareDynamicAssets = packet => battleAssets.preparePacket(packet);
 battleView.update(client.snapshot());
 outsideUI = new M8UI({host: byId('m8-shell'), client, run, getBattleView: () => battleView});
+enhanceSelectionUI(outsideUI);
 outsideUI.ready.then(()=>{if(outsideUI.loaded){battleView.postmatch.setUI(outsideUI);battleView.setUI(outsideUI);scheduleBattleWarmup(lastState);}});
 battleView.onOpenSettings=()=>outsideUI.showSettings();
 outsideUI.update(client.snapshot());

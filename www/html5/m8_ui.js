@@ -761,8 +761,10 @@ export class M8UI {
     this.selectionRight=place(element('div',null,'m8-selection-roster'),820,36,178,490);
     this.selectionClock=place(element('strong','60','m8-selection-clock'),257,23,142,30);
     this.selectionEnemyClock=place(element('strong','60','m8-selection-clock'),604,22,142,30);
-    this.content.append(this.art('selection.allyArrow',213,24),this.art('selection.enemyArrow',737,24),this.selectionEnemyClock,
-      place(element('strong','Đội bạn','m81-selection-team-label'),0,1,204,26),place(element('strong','Đối thủ','m81-selection-team-label'),796,1,204,26));
+    this.selectionAllyArrow=this.art('selection.allyArrow',210,17);
+    this.selectionEnemyArrow=this.art('selection.enemyArrow',738,17);
+    this.content.append(this.selectionAllyArrow,this.selectionEnemyArrow,this.selectionEnemyClock,
+      place(element('strong','Ta','m81-selection-team-label'),0,1,204,26),place(element('strong','Địch','m81-selection-team-label'),796,1,204,26));
     this.selectionCategory=4;this.selectionCategories=[];
     for(const [i,category] of SELECTION_CATEGORIES.entries()){
       const button=this.imageButton('selection.'+category.key+(category.id===4?'Active':''),category.label,()=>{this.selectionCategory=category.id;this.selectionGridKey='';this.selectionGrid.scrollTop=0;this.updateSelection();},234+i*93,59,{testId:'m81-selection-category-'+category.id});
@@ -776,7 +778,7 @@ export class M8UI {
     this.selectionMap=place(assetImage(this.assets.m3.maps[String(this.state?.flow?.mapId)]?.preview,mapName(this.state?.flow?.mapId)),230,438,152,68);
     this.content.append(this.selectionMap,this.art('selection.mapCover',222,430),this.art('selection.battleAttributes',392,428));
     this.selectionDetail=element('div',null,'sr-only');
-    this.confirm=this.imageButton('selection.confirm','Xác nhận',()=>this.run(()=>this.client.confirmTank()),641,442,
+    this.confirm=this.imageButton('selection.confirm','Xuất chiến',()=>this.run(()=>this.client.confirmTank()),641,442,
       {testId:'m8-confirm'});
     this.confirmLabel=place(assetImage(this.assets.ui.assets['selection.confirmed'],''),15,8,106,36);this.confirm.append(this.confirmLabel);
     this.cancel=place(actionButton('Về sảnh',()=>this.run(()=>this.client.leaveRoom()),{testId:'m8-cancel-selection'}),640,516,136,32);
