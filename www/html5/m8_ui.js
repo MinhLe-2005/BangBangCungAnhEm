@@ -25,7 +25,7 @@ import {LOBBY_EVENT_BUTTONS,openEventsDialog,openOnlineFriendsDialog} from './m8
 const ZING_UI_REZ = Object.freeze({
   mailIcon: '/rez/zh_CN/gui_summer/controls/gameroom/bb4f45e0a7f5c0b639db615f81195cf4.png',
   mailTip: '/rez/zh_CN/gui_summer/controls/email/c67ba10f2b114e3e6ef79bd8f125c647.png',
-  loginBg: '/rez/zh_CN/gui_summer/controls/login/loader_bg_t.jpg',
+  loginBg: '/rez/zh_CN/gui_summer/controls/main/c876236b7af3de7214c114ba461c9576.png',
   loginLogo: '/rez/zh_CN/gui_summer/controls/login/90fc008dc8684aadd6f2736ca5d650e8.png',
   loginBtnBk: '/rez/zh_CN/gui_summer/controls/login/b2e0ebcb3bf23da1697aa9902bf083aa.png',
   loginWord: '/rez/zh_CN/gui_summer/controls/login/81e607d8e89edbed3d635cd2e6d4d48f.png',
@@ -312,7 +312,7 @@ export class M8UI {
       if(this.mailboxTip)this.mailboxTip.hidden=!unread;
       this.mailboxButton.disabled=state.phase!=='ready'||!!state.play.busy;
     }
-    setText(this.status,state.phase==='ready'?(state.play.busy?'Đang chờ server…':''):(state.message||''));
+    setText(this.status,state.phase==='ready'?(state.play.busy?'Đang chờ server…':''):(state.phase==='idle'?'':(state.message||'')));
     this.status.hidden=!this.status.textContent;
     setText(this.error,state.play.error||'');this.error.hidden=!this.error.textContent;
     this.exit.disabled=busyPhases.has(state.phase);
@@ -341,23 +341,41 @@ export class M8UI {
     if(this.exit)this.exit.disabled=busyPhases.has(this.state?.phase)||locked;
   }
   buildLogin() {
-    const bg=place(zingImg(ZING_UI_REZ.loginBg,'m8-art m8-dark-login-bg'),0,0,1000,600);
-    bg.addEventListener('error',()=>{bg.src='/rez/zh_CN/gui_summer/controls/login/7df23d326a52c3dc573f636f74dcc6a9.jpg';},{once:true});
-    const vignette=element('div',null,'m8-dark-login-vignette');
-    const logo=zingImg(ZING_UI_REZ.loginLogo,'m8-dark-login-logo');
-    this.content.append(bg,vignette,logo);
+    const backdrop=element('div',null,'m8-ocean-backdrop');
+    backdrop.append(element('div',null,'m8-ocean-glow'),element('div',null,'m8-ocean-grid'));
+    this.content.append(backdrop);
 
-    const card=element('form',null,'m8-login m8-dark-login-card');
-    const eyebrow=element('div','BANG BANG CÙNG ANH EM','m8-dark-login-eyebrow');
-    const heading=element('h1','Chào mừng trở lại','m8-dark-login-heading');
-    const sub=element('p','Đăng nhập để tiếp tục vào đấu trường Bang Bang.','m8-dark-login-sub');
+    const shell=element('div',null,'m8-ocean-login-shell');
+
+    const hero=element('aside',null,'m8-ocean-hero');
+    const logo=zingImg(ZING_UI_REZ.loginLogo,'m8-ocean-logo');
+    const islandWrap=element('div',null,'m8-ocean-island-wrap');
+    const island=zingImg(ZING_UI_REZ.loginBg,'m8-ocean-island');
+    islandWrap.append(island);
+    const badge=element('div','BANG BANG HTML5 · ĐẤU TRƯỜNG XANH','m8-ocean-badge');
+    const heroDesc=element('p','Lập đội cùng bạn bè, leo rank công bằng 100% người thật, mở khóa full tank & sự kiện hàng ngày.','m8-ocean-hero-desc');
+    const chips=element('div',null,'m8-ocean-chips');
+    for(const txt of ['PvP & Rank 0 Bot','Sự kiện & Vòng quay','Chat WebSocket Live']){
+      chips.append(element('span',txt,'m8-ocean-chip'));
+    }
+    hero.append(logo,islandWrap,badge,heroDesc,chips);
+
+    const card=element('form',null,'m8-login m8-ocean-card');
+    let registerMode=false;
+    const tabs=element('div',null,'m8-ocean-tabs');
+    const tabLogin=actionButton('Đăng nhập',()=>{if(registerMode)setMode(false);},{className:'m8-ocean-tab is-active'});
+    const tabReg=actionButton('Đăng ký mới',()=>{if(!registerMode)setMode(true);},{className:'m8-ocean-tab'});
+    tabs.append(tabLogin,tabReg);
+
+    const heading=element('h1','Chào mừng trở lại','m8-ocean-heading');
+    const sub=element('p','Nhập tài khoản để kết nối ngay vào sảnh Bang Bang.','m8-ocean-sub');
 
     let savedUser='';
     try{savedUser=globalThis.localStorage?.getItem('bb_remember_username')||'';}catch{}
-    this.loginUser=textInput(savedUser,{placeholder:'Nhập tên tài khoản',maxLength:32});
+    this.loginUser=textInput(savedUser,{placeholder:'Tên tài khoản (3–32 ký tự)',maxLength:32});
     this.loginUser.autocomplete='username';this.loginUser.required=true;this.loginUser.dataset.testid='m8-username';
 
-    const passWrap=element('div',null,'m8-dark-pass-wrap');
+    const passWrap=element('div',null,'m8-ocean-pass-wrap');
     this.loginPassword=textInput('',{placeholder:'Nhập mật khẩu',type:'password'});
     this.loginPassword.autocomplete='current-password';this.loginPassword.required=true;this.loginPassword.dataset.testid='m8-password';
     const togglePass=actionButton('Hiện',()=>{
@@ -365,31 +383,32 @@ export class M8UI {
       this.loginPassword.type=show?'text':'password';
       togglePass.textContent=show?'Ẩn':'Hiện';
       togglePass.setAttribute('aria-label',show?'Ẩn mật khẩu':'Hiện mật khẩu');
-    },{className:'m8-dark-pass-toggle'});
+    },{className:'m8-ocean-pass-toggle'});
     togglePass.setAttribute('aria-label','Hiện mật khẩu');
     passWrap.append(this.loginPassword,togglePass);
 
-    const metaRow=element('div',null,'m8-dark-login-meta');
-    const rememberLabel=element('label',null,'m8-dark-remember');
+    const metaRow=element('div',null,'m8-ocean-meta');
+    const rememberLabel=element('label',null,'m8-ocean-remember');
     const rememberBox=element('input');rememberBox.type='checkbox';rememberBox.checked=Boolean(savedUser);
     rememberLabel.append(rememberBox,element('span','Ghi nhớ tài khoản'));
-    metaRow.append(rememberLabel,element('span','Kết nối trực tiếp máy chủ','m8-dark-direct'));
+    metaRow.append(rememberLabel,element('span','Máy chủ trực tiếp','m8-ocean-status-pill'));
 
-    this.loginButton=actionButton('Đăng nhập',null,{className:'m8-dark-login-submit',testId:'m8-login'});
+    this.loginButton=actionButton('VÀO GAME NGAY',null,{className:'m8-ocean-submit',testId:'m8-login'});
     this.loginButton.type='submit';
+    const footNote=element('p','Tài khoản chưa có sẽ tự động được khởi tạo khi đăng ký.','m8-ocean-footnote');
 
-    let registerMode=false;
-    const modeSwitch=actionButton('Đăng ký tài khoản mới',()=>{
-      registerMode=!registerMode;
+    const setMode=next=>{
+      registerMode=next;
+      tabLogin.classList.toggle('is-active',!registerMode);
+      tabReg.classList.toggle('is-active',registerMode);
       heading.textContent=registerMode?'Tạo tài khoản mới':'Chào mừng trở lại';
-      sub.textContent=registerMode?'Nhập tên tài khoản và mật khẩu mới để hệ thống tạo nhân vật ngay lập tức.':'Đăng nhập để tiếp tục vào đấu trường Bang Bang.';
-      this.loginButton.textContent=registerMode?'Đăng ký & Vào game':'Đăng nhập';
-      modeSwitch.textContent=registerMode?'Đã có tài khoản? Đăng nhập':'Đăng ký tài khoản mới';
+      sub.textContent=registerMode?'Chọn tên nhân vật & mật khẩu để bắt đầu hành trình ngay.':'Nhập tài khoản để kết nối ngay vào sảnh Bang Bang.';
+      this.loginButton.textContent=registerMode?'ĐĂNG KÝ & VÀO GAME':'VÀO GAME NGAY';
+      this.loginPassword.autocomplete=registerMode?'new-password':'current-password';
       this.loginUser.focus();
-    },{className:'m8-dark-login-secondary'});
-    const footNote=element('p','Tài khoản chưa tồn tại cũng có thể đăng ký nhanh trực tiếp tại đây.','m8-dark-login-footnote');
+    };
 
-    card.append(eyebrow,heading,sub,field('Tài khoản',this.loginUser),field('Mật khẩu',passWrap),metaRow,this.loginButton,modeSwitch,footNote);
+    card.append(tabs,heading,sub,field('Tài khoản',this.loginUser),field('Mật khẩu',passWrap),metaRow,this.loginButton,footNote);
     card.onsubmit=event=>{
       event.preventDefault();
       const username=this.loginUser.value.trim(),password=this.loginPassword.value;
@@ -400,7 +419,9 @@ export class M8UI {
       this.loginPassword.value='';
       this.run(()=>this.client.login(username,password));
     };
-    this.content.append(card);
+
+    shell.append(hero,card);
+    this.content.append(shell);
     this.loginUser.focus();
   }
   buildLobby() {
